@@ -1,0 +1,78 @@
+name: Build and release ToggleKrisp
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile, test and package
+        run: ./build.ps1 -LLVM 'C:\Program Files\LLVM\bin' -Verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ToggleKrisp
+          path: build/release/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: ToggleKrisp-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: ToggleKrisp
+          path: dist
+      - name: Publish new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node verify-release.js dist ToggleKrisp.js native/ToggleKrisp.dll
+          version=$(jq -er '.[0].version' dist/external.json)
+          tag="v$version"
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq ' .[0].tagName // "v0.0.0"')
+          node -e 'const {compareVersions}=require("./verify-release.js"); if(compareVersions(process.argv[1],process.argv[2])<0) throw Error("Source version is older than the latest published release")' "$version" "${latest#v}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
+              echo "::error::Release $tag is still a draft; review it before publishing again."
+              exit 1
+            fi
+            gh release download "$tag" --pattern ToggleKrisp.js --pattern ToggleKrisp.dll --pattern external.json --dir published
+            if ! node verify-release.js published ToggleKrisp.js native/ToggleKrisp.dll || ! git diff --quiet "$tag" "$GITHUB_SHA" -- native/voice.c native/kernel32.def; then
+              echo "::error::Release $tag already exists with different plugin files or native source. Bump @version in ToggleKrisp.js and run ./package.ps1 (or ./build.ps1 -UpdateNative)."
+              exit 1
+            fi
+            echo "Release $tag already exists and the plugin is unchanged. Nothing to publish."
+          else
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              echo "::error::Tag $tag exists without a published release. Review it before continuing."
+              exit 1
+            fi
+            node scripts/release-notes.js dist "$latest" "$GITHUB_SHA" > release-notes.md
+            gh release create "$tag" --target "$GITHUB_SHA" --latest \
+              --title "ToggleKrisp $tag" --notes-file release-notes.md \
+              "dist/ToggleKrisp.js" \
+              "dist/ToggleKrisp.dll" \
+              "dist/external.json" \
+              "dist/ToggleKrisp-$version-Windows-x64.zip"
+          fi
