@@ -42,10 +42,21 @@ void mainCRTStartup(void) {
     if (calls!=2) ExitProcess(5);
     app[0x5e8]=1; onFinish(app); onFinish(app);
     if (calls!=3 || updates!=3 || result!='1') ExitProcess(6);
-    pending=1; onFinish(app);
+    pending=3; onFinish(app);
     if (calls!=3 || result!='x') ExitProcess(7);
     pending=GetTickCount64()+1000; sunbird_native_unload(); onFinish(app);
     press=ignoreChange;
-    if (toggle(app)!='u') ExitProcess(14);
+    if (toggle(app)!='-') ExitProcess(14);
+    state=0;
+    if (toggle(app)!='+') ExitProcess(15);
+    press=change;
+    pending=1; onFinish(app);
+    if (result!='+' || calls!=3) ExitProcess(16);
+    state=1;
+    pending=1; onFinish(app);
+    if (result!='1' || calls!=3) ExitProcess(17);
+    state=0;
+    pending=2; onFinish(app);
+    if (result!='0' || calls!=3) ExitProcess(18);
     ExitProcess(calls==3 ? 0 : 8);
 }

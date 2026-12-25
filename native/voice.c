@@ -123,13 +123,22 @@ static u8 toggle(u8 *app) {
     press(0,next,0,app);
     // Reacquire the entity after the callback, which may replace it.
     u8 after=readState(app);
-    return after=='0'+next ? after : 'u';
+    // Phoenix can finish starting Krisp on a later update. Remember the
+    // target so subsequent updates only read the switch, never press it.
+    return after=='0'+next ? after : (next ? '+' : '-');
+}
+static u8 confirm(u8 *app,u8 target) {
+    u8 state=readState(app);
+    return state==(target=='+' ? '1' : '0') ? state : target;
 }
 static void onFinish(u8 *app) {
     usize end=__atomic_load_n(&pending,__ATOMIC_ACQUIRE);
     if (end && *(usize *)(app+0x5e8)==1 &&
         __atomic_compare_exchange_n(&pending,&end,0,0,__ATOMIC_ACQ_REL,__ATOMIC_RELAXED)) {
-        u8 state=GetTickCount64()<end ? toggle(app) : 'x';
+        // Reserve 1 and 2 for read-only checks, separate from deadlines.
+        u8 state='x';
+        if (end==1 || end==2) state=confirm(app,end==1 ? '+' : '-');
+        else if (GetTickCount64()<end) state=toggle(app);
         __atomic_store_n(&result,state,__ATOMIC_RELEASE);
     }
     finish(app);
@@ -160,6 +169,10 @@ EXPORT void krisp(const char *arg,usize n,Reply reply,void *slot) {
     }
     if (n==1 && *arg=='-') sunbird_native_unload();
     char state=__atomic_load_n(&result,__ATOMIC_ACQUIRE);
+    if (n==1 && *arg=='r' && (state=='+' || state=='-')) {
+        __atomic_store_n(&pending,state=='+' ? 1 : 2,__ATOMIC_RELEASE);
+        redraw(context);
+    }
     if (n==1 && ((*arg=='s' && state=='1') || (*arg=='e' && state=='0'))) {
         const Cue *cue=state=='1' ? &up : &down;
         PlaySoundW((const unsigned short *)cue,0,0x7); // ASYNC | NODEFAULT | MEMORY

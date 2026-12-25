@@ -23,6 +23,7 @@ async function host(saved, fail) {
         assert.equal(id,0);
         assert.equal(name,"krisp");
         h.calls.push(arg);
+        if (arg==="?" && h.sequence?.length) return h.sequence.shift();
         return arg==="t" ? "?" : h.result;
       }
     }
@@ -93,8 +94,17 @@ test("disabled sounds and unconfirmed changes are silent",async () => {
   h.options.sound=false;
   await h.settings.toggle.onPress();
   h.options.sound=true;
-  h.result="u";
+  h.result="+";
   await h.settings.toggle.onPress();
-  assert.deepEqual(h.calls,["t","?","t","?"]);
+  assert.equal(h.calls.at(-1),"-");
+  assert(!h.calls.includes("s") && !h.calls.includes("e"));
   assert.match(h.messages.pop(),/confirm/);
+});
+
+test("delayed activation presses once and plays the rising cue only after confirmation",async () => {
+  const {h}=await host({key:"f8"});
+  h.sequence=["+","+","1"];
+  await [...h.keys][0].run();
+  assert.deepEqual(h.calls,["t","?","r","?","r","?","s"]);
+  assert.match(h.messages.pop(),/Krisp on/);
 });

@@ -74,7 +74,7 @@ Sunbird records the key on the plugin page. This Phoenix build has no native Kri
 
 ## Troubleshooting
 
-- **No response** — Check native code and global shortcut permissions. Try the shortcut with Discord visible. Requests expire after 1.2 seconds if the UI does not process them.
+- **No response** — Check native code and global shortcut permissions. Try the shortcut with Discord visible. Requests expire after 1.2 seconds if the UI does not process them. Once pressed, the plugin waits up to 3 seconds for the switch to change without pressing it again.
 - **Locked switch** — Check the input profile and system noise suppression in Discord's Voice & Video settings. The plugin respects Discord's disabled switch.
 - **Unsupported version** — Check the Phoenix build above. Keep the compatibility checks enabled.
 

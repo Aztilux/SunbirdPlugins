@@ -1,5 +1,5 @@
 // @description Toggle Krisp with a global key.
-// @version 0.2.0
+// @version 0.2.1
 // @author Aztilux
 // @platform windows-x86_64
 // @permissions native global-shortcuts
@@ -7,8 +7,8 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.2.0";
-  const sha256 = "59bf1badf03b09ca462135c471bd038f4e5cc1eddf67b43ae13f40a48950fceb";
+  const version = "0.2.1";
+  const sha256 = "1224267522ddc8330e911ba192027a3a3516e33802d834934bf507fcc28143ba";
   let library, remove, closed = false, busy = false, recording = false, generation = 0;
   let problem = "Starting Krisp control.";
   const options = p.settings.define({
@@ -55,6 +55,18 @@
         await p.sleep(40);
         if (closed || generation !== current) return;
         state = call("?");
+      }
+      // Wait up to three seconds for Phoenix to apply the requested state.
+      // "r" only schedules a read on the UI thread.
+      for (let i=0; (state === "+" || state === "-") && i<30; i++) {
+        call("r");
+        await p.sleep(100);
+        if (closed || generation !== current) return;
+        state = call("?");
+      }
+      if (state === "+" || state === "-") {
+        call("-");
+        state = "u";
       }
       if (state === "?") call("-");
       if (state === "1" || state === "0") {
