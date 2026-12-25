@@ -13,7 +13,19 @@ static void change(void *x,u8 value,void *w,u8 *a) {
     state=value;
 }
 static void done(u8 *a) { if (a==app) updates++; }
+static void ignoreChange(void *x,u8 value,void *w,u8 *a) {
+    (void)x; (void)value; (void)w; (void)a;
+}
+static int crossings(const Cue *cue) {
+    int count=0;
+    for (int i=1;i<GAP;i++) if (cue->sample[i-1]<=0 && cue->sample[i]>0) count++;
+    return count;
+}
 void mainCRTStartup(void) {
+    makeCues();
+    if (sizeof(Cue)!=44+2*SAMPLES || up.size+8!=sizeof(Cue)) ExitProcess(11);
+    if (crossings(&up)<35 || crossings(&down)<crossings(&up)+9) ExitProcess(12);
+    if (up.sample[SAMPLES-1] || down.sample[SAMPLES-1]) ExitProcess(13);
     voice=getVoice; service=getService; checked=current; blocked=disabled; press=change; finish=done;
     *(u8 **)(app+0x30)=slot; app[0x38]=1;
     slot[4]=1; *(u8 **)(slot+8)=entity;
@@ -33,5 +45,7 @@ void mainCRTStartup(void) {
     pending=1; onFinish(app);
     if (calls!=3 || result!='x') ExitProcess(7);
     pending=GetTickCount64()+1000; sunbird_native_unload(); onFinish(app);
+    press=ignoreChange;
+    if (toggle(app)!='u') ExitProcess(14);
     ExitProcess(calls==3 ? 0 : 8);
 }

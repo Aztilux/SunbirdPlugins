@@ -1,5 +1,5 @@
-// @description Toggle Krisp with a global key or a button next to Mute.
-// @version 0.1.0
+// @description Toggle Krisp with a global key.
+// @version 0.2.0
 // @author Aztilux
 // @platform windows-x86_64
 // @permissions native global-shortcuts
@@ -7,30 +7,21 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.1.0";
-  const sha256 = "68c60620c08c2dc4831a6801e9a0ca6b4a06ed3401d5f33abfdcdc963c548ff5";
+  const version = "0.2.0";
+  const sha256 = "59bf1badf03b09ca462135c471bd038f4e5cc1eddf67b43ae13f40a48950fceb";
   let library, remove, closed = false, busy = false, recording = false, generation = 0;
   let problem = "Starting Krisp control.";
   const options = p.settings.define({
     bind: {type: "button", title: "Record shortcut", description: "Press one key, such as F8. Escape cancels. Other apps still receive the key.", onPress: record},
     show: {type: "button", title: "Show shortcut", onPress() { notify(label()); }},
     clear: {type: "button", title: "Remove shortcut", onPress() { bind(null); }},
-    button: {type: "switch", title: "Show button next to Mute", default: true, onChange: draw},
+    sound: {type: "switch", title: "Play a sound when Krisp changes", default: true},
     toggle: {type: "button", title: "Toggle Krisp", onPress: toggle}
   });
-  let button;
   function notify(message) { if (!closed) ui.toast("ToggleKrisp | " + message); }
   function label() {
     const s = p.storage.get("shortcut");
     return s ? [s.ctrl && "Ctrl", s.alt && "Alt", s.shift && "Shift", s.key.toUpperCase()].filter(Boolean).join(" + ") : "No shortcut assigned.";
-  }
-  function draw(show) {
-    button?.();
-    button = show ? ui.addAccountButton?.({
-      label: "Toggle Krisp",
-      icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 9h2v6H2zM6 5h2v14H6zM10 2h2v20h-2zM14 6h2v12h-2zM18 9h2v6h-2z"/></svg>',
-      onPress: toggle
-    }) : undefined;
   }
   function bind(shortcut, save = true) {
     try {
@@ -66,7 +57,10 @@
         state = call("?");
       }
       if (state === "?") call("-");
-      if (state === "1" || state === "0") notify(state === "1" ? "Krisp on requested." : "Krisp off requested.");
+      if (state === "1" || state === "0") {
+        notify(state === "1" ? "Krisp on." : "Krisp off.");
+        if (options.sound) call(state === "1" ? "s" : "e");
+      } else if (state === "u") notify("Could not confirm the change. Check Krisp in Discord.");
       else if (state === "d") notify("Krisp is locked. Check your input profile and system noise suppression.");
       else notify("Voice controls unavailable. Open Discord and try again.");
     } catch { notify("Could not toggle Krisp."); }
@@ -83,7 +77,6 @@
     cancel();
   });
   async function init() {
-    draw(options.button);
     try {
       const id = await p.native.load("https://github.com/Aztilux/ToggleKrisp/releases/download/v" + version + "/ToggleKrisp.dll", sha256);
       if (closed) return;

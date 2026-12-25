@@ -127,7 +127,7 @@ test("native source fingerprint is line-ending independent and rejects stale sou
   const f = fixture(t);
   const native = path.join(f.dir, "native");
   fs.mkdirSync(native);
-  const names = ["voice.c", "kernel32.def", "source.sha256"];
+  const names = ["voice.c", "kernel32.def", "winmm.def", "source.sha256"];
   try {
     for (const name of names) {
       const contents = fs.readFileSync(path.join(root, "native", name), "utf8").replace(/\r?\n/g, "\r\n");

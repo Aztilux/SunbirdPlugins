@@ -9,12 +9,11 @@ async function host(saved, fail) {
   const h = {messages: [], keys: new Set(), calls: [], next: {key:"f8"}, result:"1"};
   const storage = new Map(saved ? [["shortcut", saved]] : []);
   const phoenix = {
-    storage, settings: {define(schema) { h.settings=schema; return {button:true}; }},
+    storage, settings: {define(schema) { h.settings=schema; return h.options={sound:schema.sound.default}; }},
     onUnload(fn) { h.unload=fn; }, onAccountSwitch(fn) { h.switch=fn; },
     sleep: async () => {},
     ui: {
       toast(message) { h.messages.push(message); },
-      addAccountButton(b) { h.button=b.onPress; return () => { h.button=null; }; },
       addGlobalShortcut(s) { h.keys.add(s); return () => h.keys.delete(s); },
       recordShortcut: async () => h.next
     },
@@ -40,7 +39,7 @@ test("single key, cancel, replace and remove",async () => {
   assert.equal(key.key,"f8");
   assert.equal(storage.get("shortcut").key,"f8");
   await key.run();
-  assert.deepEqual(h.calls,["t","?"]);
+  assert.deepEqual(h.calls,["t","?","s"]);
   h.next=null;
   await h.settings.bind.onPress();
   assert(h.keys.has(key));
@@ -52,38 +51,50 @@ test("single key, cancel, replace and remove",async () => {
   assert.equal(h.keys.size,0);
   assert(!storage.has("shortcut"));
 });
-test("saved key works with the button hidden and is released on unload",async () => {
+test("saved key plays the falling cue and is released on unload",async () => {
   const {h}=await host({key:"f8"});
-  h.settings.button.onChange(false);
-  assert.equal(h.button,null);
+  assert(!("button" in h.settings));
+  assert(!js.includes("addAccountButton"));
   h.result="0";
   await [...h.keys][0].run();
   assert.match(h.messages.pop(),/off/);
+  assert.deepEqual(h.calls,["t","?","e"]);
   h.unload();
   assert.equal(h.keys.size,0);
 });
 test("overlapping inputs send one request and a locked profile is reported",async () => {
   const {h}=await host();
   h.result="d";
-  await Promise.all([h.button(),h.button()]);
+  await Promise.all([h.settings.toggle.onPress(),h.settings.toggle.onPress()]);
   assert.deepEqual(h.calls,["t","?"]);
   assert.match(h.messages.pop(),/locked/);
 });
 test("expired and cancelled requests cannot report success",async () => {
   const {h}=await host();
   h.result="?";
-  await h.button();
+  await h.settings.toggle.onPress();
   assert.equal(h.calls.at(-1),"-");
   assert.match(h.messages.pop(),/unavailable/);
-  const pending=h.button();
+  const pending=h.settings.toggle.onPress();
   h.switch();
   await pending;
   assert.equal(h.messages.length,0);
 });
 test("an unsupported client never invokes the native command",async () => {
   const {h}=await host({key:"f8"},"init returned 2");
-  await h.button();
+  await h.settings.toggle.onPress();
   assert.match(h.messages.pop(),/Unsupported/);
   assert.equal(h.calls.length,0);
   assert.equal(h.keys.size,0);
+});
+
+test("disabled sounds and unconfirmed changes are silent",async () => {
+  const {h}=await host();
+  h.options.sound=false;
+  await h.settings.toggle.onPress();
+  h.options.sound=true;
+  h.result="u";
+  await h.settings.toggle.onPress();
+  assert.deepEqual(h.calls,["t","?","t","?"]);
+  assert.match(h.messages.pop(),/confirm/);
 });

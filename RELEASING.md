@@ -27,7 +27,7 @@ Only bump once per new release, not once per edit or commit. Keep released JS an
 
 The compiled Windows x64 DLL lives in `native/ToggleKrisp.dll`. Its SHA-256 is pinned in the root JS; `native/source.sha256` fingerprints its native source inputs. Normal JS changes do not require recompiling it.
 
-When you change `native/voice.c` or `native/kernel32.def`:
+When you change `native/voice.c`, `native/kernel32.def` or `native/winmm.def`:
 
 1. Bump `@version` in `ToggleKrisp.js`.
 2. Run `./build.ps1 -UpdateNative` (pass `-LLVM <directory>` if clang and lld are not on PATH). It compiles and tests the DLL, updates the repository DLL and source fingerprint, then updates the JS and packages the release.
@@ -55,7 +55,8 @@ Before publishing, smoke-test the supported Phoenix version in an actual call:
 
 - Install the manual ZIP, grant both permissions, then record F8. Check the actual Krisp switch after pressing F8 with Discord focused and with a game focused.
 - Hold the key, release it and press again. Verify one change per press. Change the switch manually and test again.
-- Hide the button, replace the key, restart Discord and verify that only the new key works. Clear it and check that neither key works.
+- Replace the key, restart Discord and verify that only the new key works. Clear it and check that neither key works.
+- Verify rising and falling cues against the switch, then turn sounds off and repeat.
 - Check disabled input profiles, account changes, denied permissions and plugin unload.
 
 The live audio and UI smoke test cannot be replaced by mocked or binary-signature tests.

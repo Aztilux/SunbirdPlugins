@@ -17,12 +17,13 @@ function Invoke-KrispTool([string]$Program, [string[]]$Parameters) {
 }
 New-Item -ItemType Directory -Force build | Out-Null
 Invoke-KrispTool $lld @('-flavor','link','/lib','/def:native\kernel32.def','/machine:x64','/out:build\kernel32.lib')
+Invoke-KrispTool $lld @('-flavor','link','/lib','/def:native\winmm.def','/machine:x64','/out:build\winmm.lib')
 foreach ($unit in @('test','voice')) {
     Invoke-KrispTool $clang @('--target=x86_64-pc-windows-msvc','-std=c17','-O2','-Wall','-Wextra','-Werror','-ffreestanding','-fno-builtin','-fno-strict-aliasing','-c',"native\$unit.c",'-o',"build\$unit.obj")
 }
-Invoke-KrispTool $lld @('-flavor','link','/subsystem:console','/entry:mainCRTStartup','/nodefaultlib','/out:build\test.exe','build\test.obj','build\kernel32.lib')
+Invoke-KrispTool $lld @('-flavor','link','/subsystem:console','/entry:mainCRTStartup','/nodefaultlib','/out:build\test.exe','build\test.obj','build\kernel32.lib','build\winmm.lib')
 Invoke-KrispTool '.\build\test.exe' @()
-Invoke-KrispTool $lld @('-flavor','link','/dll','/noentry','/nodefaultlib','/dynamicbase','/nxcompat','/timestamp:0','/out:build\ToggleKrisp.dll','build\voice.obj','build\kernel32.lib')
+Invoke-KrispTool $lld @('-flavor','link','/dll','/noentry','/nodefaultlib','/dynamicbase','/nxcompat','/timestamp:0','/out:build\ToggleKrisp.dll','build\voice.obj','build\kernel32.lib','build\winmm.lib')
 
 if ($UpdateNative) {
     Copy-Item build/ToggleKrisp.dll native/ToggleKrisp.dll -Force

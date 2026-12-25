@@ -8,7 +8,7 @@ A [Sunbird](https://sunbird.tools/) plugin that lets you toggle Krisp noise supp
 ## Features
 
 - Record a global shortcut from the plugin settings. A single key such as F8 works.
-- Toggle Krisp from a waveform button next to Mute, or hide it for a keyboard-only setup.
+- Hear a short rising chime when Krisp turns on and a falling one when it turns off.
 - Use the current setting from Discord each time. Changes made in the voice panel are respected.
 
 ## Compatibility
@@ -58,7 +58,9 @@ If installing from the root URL immediately after a new version is pushed, wait 
 
 1. Open **Settings → Sunbird → ToggleKrisp → Record shortcut**.
 2. Press one key, for example **F8**. No shortcut is assigned by default. Escape cancels. Other apps also receive the key, so avoid keys you type frequently.
-3. Join a voice call and press the key to toggle Krisp. Press again to switch back. Check the noise suppression popout for the actual state. The toast confirms the request, not the audio output.
+3. Join a voice call and press the key to toggle Krisp. Press again to switch back. Check the noise suppression popout for the actual state. The plugin checks the switch state. It cannot verify the processed audio.
+
+Sunbird records the key on the plugin page. This Phoenix build has no native Krisp action in **Keybinds**.
 
 ### Settings
 
@@ -67,12 +69,12 @@ If installing from the root URL immediately after a new version is pushed, wait 
 | Record shortcut | Assign or replace the global shortcut. Modifiers are optional. |
 | Show shortcut | Display the saved key. |
 | Remove shortcut | Unregister the shortcut and clear the saved key. |
-| Show button next to Mute | Show or hide the waveform icon. |
+| Play a sound when Krisp changes | Play a local chime after a confirmed change through the plugin. Enabled by default. |
 | Toggle Krisp | Send the same request as the shortcut. |
 
 ## Troubleshooting
 
-- **No response** — Check native code and global shortcut permissions. Try the button with Discord visible. Requests expire after 1.2 seconds if the UI does not process them.
+- **No response** — Check native code and global shortcut permissions. Try the shortcut with Discord visible. Requests expire after 1.2 seconds if the UI does not process them.
 - **Locked switch** — Check the input profile and system noise suppression in Discord's Voice & Video settings. The plugin respects Discord's disabled switch.
 - **Unsupported version** — Check the Phoenix build above. Keep the compatibility checks enabled.
 

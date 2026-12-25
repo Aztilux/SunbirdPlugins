@@ -18,6 +18,38 @@ typedef struct {
 #define EXPORT __declspec(dllexport)
 IMPORT u8 *GetModuleHandleW(const unsigned short *);
 IMPORT usize GetTickCount64(void);
+IMPORT int PlaySoundW(const unsigned short *,void *,u32);
+int _fltused=0;
+
+// Two soft, overlapping pips. Keep the WAVs alive for asynchronous playback.
+enum { NOTE=2880, GAP=1440, SAMPLES=NOTE+GAP };
+typedef struct {
+    u32 riff,size,wave,fmt,fmtSize;
+    unsigned short format,channels;
+    u32 rate,bytes;
+    unsigned short align,bits;
+    u32 data,dataSize;
+    short sample[SAMPLES];
+} Cue;
+#define HEADER {0x46464952,36+SAMPLES*2,0x45564157,0x20746d66,16,1,1,24000,48000,2,16,0x61746164,SAMPLES*2,{0}}
+static Cue up=HEADER,down=HEADER;
+static void makeCues(void) {
+    static int ready;
+    if (ready) return;
+    for (int high=0;high<2;high++) {
+        float x=0,y=1,w=high ? 0.2175f : 0.1629f;
+        for (int i=0;i<NOTE;i++) {
+            float env=i<144 ? i/144.f : (NOTE-i)/(float)(NOTE-144);
+            float tone=x*(1.f+0.12f*y);
+            short sample=(short)(tone*env*env*3500.f);
+            up.sample[i+high*GAP]+=sample;
+            down.sample[i+(1-high)*GAP]+=sample;
+            x+=w*y;
+            y-=w*x;
+        }
+    }
+    ready=1;
+}
 typedef struct { u32 rva, bytes, fnv; } Site;
 static const Site desktop[] = {
     {0xa8f1ff0, 52, 0x2a3d4662},
@@ -65,7 +97,7 @@ static u8 result;
 static usize context;
 static void (*redraw)(usize);
 
-static u8 toggle(u8 *app) {
+static u8 readState(u8 *app) {
     // Same generation/index check as Phoenix's entity lookup. Skip absent
     // or borrowed entities, including during sign-out.
     u8 *id=voice(app);
@@ -81,10 +113,17 @@ static u8 toggle(u8 *app) {
     // state for managed input profiles and system processing.
     u8 *prefs=entity+0x330;
     if (prefs[0xb9]!=2 || blocked(audio+0x20)) return 'd';
-    u8 next=!checked(prefs,audio+0x20);
+    return checked(prefs,audio+0x20) ? '1' : '0';
+}
+static u8 toggle(u8 *app) {
+    u8 before=readState(app);
+    if (before!='0' && before!='1') return before;
+    u8 next=before=='0';
     // The Phoenix closure is zero-sized and only reads DL and R9.
     press(0,next,0,app);
-    return next ? '1' : '0';
+    // Reacquire the entity after the callback, which may replace it.
+    u8 after=readState(app);
+    return after=='0'+next ? after : 'u';
 }
 static void onFinish(u8 *app) {
     usize end=__atomic_load_n(&pending,__ATOMIC_ACQUIRE);
@@ -100,6 +139,7 @@ EXPORT int sunbird_native_init(const Sunbird *api) {
     u8 *base=GetModuleHandleW(0);
     if (!matches(base,1928212024u,535044096u,desktop,COUNT(desktop))) return 2;
     if (*(u8 **)(base+0x13680e90)!=base+desktop[5].rva) return 2;
+    makeCues();
     voice=(Global)(base+desktop[1].rva);
     service=(Global)(base+desktop[2].rva);
     blocked=(Blocked)(base+desktop[3].rva);
@@ -120,5 +160,9 @@ EXPORT void krisp(const char *arg,usize n,Reply reply,void *slot) {
     }
     if (n==1 && *arg=='-') sunbird_native_unload();
     char state=__atomic_load_n(&result,__ATOMIC_ACQUIRE);
+    if (n==1 && ((*arg=='s' && state=='1') || (*arg=='e' && state=='0'))) {
+        const Cue *cue=state=='1' ? &up : &down;
+        PlaySoundW((const unsigned short *)cue,0,0x7); // ASYNC | NODEFAULT | MEMORY
+    }
     reply(slot,&state,1);
 }

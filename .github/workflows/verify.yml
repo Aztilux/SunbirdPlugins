@@ -58,7 +58,7 @@ jobs:
               exit 1
             fi
             gh release download "$tag" --pattern ToggleKrisp.js --pattern ToggleKrisp.dll --pattern external.json --dir published
-            if ! node verify-release.js published ToggleKrisp.js native/ToggleKrisp.dll || ! git diff --quiet "$tag" "$GITHUB_SHA" -- native/voice.c native/kernel32.def; then
+            if ! node verify-release.js published ToggleKrisp.js native/ToggleKrisp.dll || ! git diff --quiet "$tag" "$GITHUB_SHA" -- native/voice.c native/kernel32.def native/winmm.def; then
               echo "::error::Release $tag already exists with different plugin files or native source. Bump @version in ToggleKrisp.js and run ./package.ps1 (or ./build.ps1 -UpdateNative)."
               exit 1
             fi

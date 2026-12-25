@@ -25,7 +25,7 @@ function compareVersions(a, b) {
 // so the fingerprint is independent of Git's Windows checkout settings.
 function nativeSourceHash(root = __dirname) {
   const hash = crypto.createHash("sha256");
-  for (const file of ["native/voice.c", "native/kernel32.def"]) {
+  for (const file of ["native/voice.c", "native/kernel32.def", "native/winmm.def"]) {
     hash.update(file + "\0");
     hash.update(fs.readFileSync(path.join(root,file),"utf8").replace(/\r\n/g,"\n"));
     hash.update("\0");
