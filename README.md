@@ -13,11 +13,11 @@
 ## Install
 
 1. Open **Discord → Settings → Sunbird** and add a plugin repository.
-2. Paste the catalog URL below.
+2. Enter the repository name below.
 3. Choose the plugins you want and review their permissions before enabling them.
 
 ```text
-https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json
+Aztilux/SunbirdPlugins
 ```
 
 Each plugin's README covers its settings, troubleshooting and other ways to install it. If something fails, [open an issue](https://github.com/Aztilux/SunbirdPlugins/issues) and name the plugin.
