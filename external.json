@@ -7,5 +7,14 @@
     "warning": "Requires native code.",
     "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/ToggleKrisp-v0.2.4/ToggleKrisp.js",
     "sha256": "bad002efd0195cd72f0ca80d8ed16fd8d4525577655dd2957c8bcab7f5ef4984"
+  },
+  {
+    "name": "focus-vc",
+    "version": "0.4.0",
+    "description": "Open a profile from the voice list to lower other voices. Close it to restore their volume.",
+    "platform": "windows-x86_64",
+    "warning": "Requires native code.",
+    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/focus-vc-v0.4.0/focus-vc.js",
+    "sha256": "f39c8a61f56743a67747f2afaf8d4b5bb0110718523c35f9365f95a10c7b16ce"
   }
 ]
