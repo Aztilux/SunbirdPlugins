@@ -1,20 +1,20 @@
 [
   {
     "name": "ToggleKrisp",
-    "version": "0.2.3",
+    "version": "0.2.4",
     "description": "Toggle Krisp with a global key.",
     "platform": "windows-x86_64",
     "warning": "Requires native code.",
-    "url": "https://github.com/Aztilux/ToggleKrisp/releases/download/v0.2.3/ToggleKrisp.js",
-    "sha256": "7c56a58c90dff97180b00cd6a30833cae6da7950e38cc8d6703350842471b4e1"
+    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/ToggleKrisp-v0.2.4/ToggleKrisp.js",
+    "sha256": "bad002efd0195cd72f0ca80d8ed16fd8d4525577655dd2957c8bcab7f5ef4984"
   },
   {
     "name": "focusVC",
-    "version": "0.3.9",
+    "version": "0.3.10",
     "description": "Open a profile from the voice list to lower other voices. Close it to restore their volume.",
     "platform": "windows-x86_64",
     "warning": "Requires native code.",
-    "url": "https://github.com/Aztilux/FocusVC/releases/download/v0.3.9/focusVC.js",
-    "sha256": "3ce376ed16bb6f004a175409077d6b9cdee4f6fd0e098cea37e9a23190045537"
+    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/focusVC-v0.3.10/focusVC.js",
+    "sha256": "53afab13cb7363b97c7fa8762f73f611f31e3e19dd75b6d594058f3e285fb143"
   }
 ]
