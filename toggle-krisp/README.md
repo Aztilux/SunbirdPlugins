@@ -31,7 +31,7 @@ Pick one of these methods:
 In Discord, open **Settings → Sunbird**, add a plugin repository and enter:
 
 ```text
-https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json
+Aztilux/SunbirdPlugins
 ```
 
 Select **toggle-krisp** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins).

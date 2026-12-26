@@ -32,7 +32,7 @@ You need [Sunbird](https://sunbird.tools/) installed first. Pick one of these me
 In Discord, open **Settings → Sunbird**, add a plugin repository and enter:
 
 ```text
-https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json
+Aztilux/SunbirdPlugins
 ```
 
 Select **focus-vc** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins).
