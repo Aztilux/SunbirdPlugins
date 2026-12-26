@@ -1,12 +1,12 @@
 # Releasing plugins
 
-Each plugin has its own version and its own releases, tagged `<plugin>-v<version>` (for example `focusVC-v0.3.10`). The examples below use focusVC.
+Each plugin has its own version and its own releases, tagged `<plugin>-v<version>` (for example `focus-vc-v0.4.0`). The examples below use focus-vc.
 
 ## Publish a new version
 
-1. Edit `focusVC/focusVC.js`.
+1. Edit `focus-vc/focus-vc.js`.
 2. Bump `// @version MAJOR.MINOR.PATCH` at the top of that file.
-3. Run `./tools/package.ps1 -Plugin focusVC` in PowerShell. It synchronizes the runtime version and pinned DLL hash, runs the tests and generates the release files in `build/focusVC/release/`.
+3. Run `./tools/package.ps1 -Plugin focus-vc` in PowerShell. It synchronizes the runtime version and pinned DLL hash, runs the tests and generates the release files in `build/focus-vc/release/`.
 4. Commit your changes and push to `main`. GitHub Actions tests every plugin, publishes the ones with a new version and then updates `external.json`, the catalog Sunbird reads.
 
 The workflow commits the catalog to `main`, so run `git pull` before your next change. Do not edit `external.json` by hand.
@@ -21,12 +21,12 @@ Only bump once per new release, not once per edit or commit. Keep released JS an
 
 ## Changing the native engine
 
-The compiled Windows x64 DLL lives in `focusVC/native/focusVC.dll`. Its SHA-256 is pinned in the JS; `native/source.sha256` fingerprints its native source inputs. Normal JS changes do not require recompiling it.
+The compiled Windows x64 DLL lives in `focus-vc/native/focus-vc.dll`. Its SHA-256 is pinned in the JS; `native/source.sha256` fingerprints its native source inputs. Normal JS changes do not require recompiling it.
 
 When you change `native/voice.c` or a `native/*.def` file:
 
 1. Bump `@version` in the plugin's JS. If the signatures no longer match older Discord builds, raise `@min-discord` to the day in the new build's `discord-desktop-phoenix@` release string, which is the one Sunbird compares (`discord-desktop-phoenix@2.0.20261217224052.105` is `2026-12-17`). Do not use the `0.1.0-dev.` string in the same file: its day can be later.
-2. Run `./tools/build.ps1 -Plugin focusVC -UpdateNative` (pass `-LLVM <directory>` if clang and lld are not found). It compiles and tests the DLL, updates the repository DLL and source fingerprint, then updates the JS and packages the release.
+2. Run `./tools/build.ps1 -Plugin focus-vc -UpdateNative` (pass `-LLVM <directory>` if clang and lld are not found). It compiles and tests the DLL, updates the repository DLL and source fingerprint, then updates the JS and packages the release.
 3. If you added or removed a signature, update its `count` in `plugin.json`.
 4. Commit the native source, DLL, fingerprint and JS together, and push to `main`.
 
@@ -43,16 +43,16 @@ node --test
 Then verify the real package and native tests (Windows x64, clang and lld):
 
 ```powershell
-./tools/build.ps1 -Plugin focusVC -Verify
+./tools/build.ps1 -Plugin focus-vc -Verify
 ```
 
-The JS tests run the real plugin in a simulated Sunbird host. Release tests verify version consistency, tamper detection, the catalog and release notes. The native executable tests the actual C logic without a running client. The signatures are also checked against the local Phoenix build when there is one (or specify `node tools/check-package.js focusVC <path-to-Discord.exe>` after packaging).
+The JS tests run the real plugin in a simulated Sunbird host. Release tests verify version consistency, tamper detection, the catalog and release notes. The native executable tests the actual C logic without a running client. The signatures are also checked against the local Phoenix build when there is one (or specify `node tools/check-package.js focus-vc <path-to-Discord.exe>` after packaging).
 
 Before publishing, smoke-test your current Phoenix build in an actual call. Mocked and signature tests cannot replace this.
 
-### focusVC
+### focus-vc
 
-- Import only the JS, allow native code and enable focusVC. Confirm **Check audio** reports ready after joining.
+- Import only the JS, allow native code and enable focus-vc. Confirm **Check audio** reports ready after joining.
 - Click a voice participant; ensure only other voices in that call are attenuated, the icon appears on that participant, and opening their DM/server profile does not activate focus.
 - Change another participant's normal volume and join/leave the call while focused. Close the profile or use **Ctrl + Alt + F**; verify the latest usual volumes are restored.
 - Test focus with sound disabled, then switch accounts or disable the plugin while focused and verify restoration.
@@ -86,7 +86,7 @@ If a run fails halfway, fix the cause and run the workflow again. Finished relea
 After packaging, run:
 
 ```powershell
-node tools/release-notes.js focusVC build/focusVC/release (git rev-parse HEAD) focusVC-v0.3.10
+node tools/release-notes.js focus-vc build/focus-vc/release (git rev-parse HEAD) focus-vc-v0.4.0
 ```
 
 The last argument is the previous tag; leave it out for a first release. This prints the notes without publishing anything. Only committed changes in the plugin's folder are included.

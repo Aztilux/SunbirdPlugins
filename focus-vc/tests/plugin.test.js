@@ -6,15 +6,15 @@ const vm = require("node:vm");
 const crypto = require("node:crypto");
 
 const root = path.join(__dirname, "..");
-const js = fs.readFileSync(path.join(root, "focusVC.js"), "utf8");
+const js = fs.readFileSync(path.join(root, "focus-vc.js"), "utf8");
 const version = js.match(/^\/\/ @version (\S+)$/m)[1];
-const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "native/focusVC.dll"))).digest("hex");
+const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "native/focus-vc.dll"))).digest("hex");
 const A = "111111111111111111", B = "222222222222222222";
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 // Execute the actual plugin. Only the Sunbird host/native boundary is faked;
 // all focus transitions, commands, notifications and callbacks are real JS.
-function launch(t, {percent = 20, sound = true, native = true, loadError, load, legacy = false, optionalUI = true, source = js} = {}) {
+function launch(t, {percent = 20, sound = true, native = true, loadError, load, legacy = false, optionalUI = true} = {}) {
   const h = {
     options: {percent, sound}, selected: "", status: 1, commands: [], loads: [],
     updates: [], toasts: [], notices: [], dismissals: 0, sleeps: [], polls: [],
@@ -54,7 +54,7 @@ function launch(t, {percent = 20, sound = true, native = true, loadError, load, 
       return h.selected + "," + h.status + ",3,7,2,4,1";
     }
   };
-  vm.runInNewContext(source, {phoenix}, {filename: "focusVC.js"});
+  vm.runInNewContext(js, {phoenix}, {filename: "focus-vc.js"});
   h.ready = tick;
   h.step = async (id = h.selected) => {
     h.selected = id;
@@ -77,7 +77,7 @@ function launch(t, {percent = 20, sound = true, native = true, loadError, load, 
 test("initialization loads the versioned DLL with its real digest and configures volume", async t => {
   const h = launch(t, {percent: 35});
   await h.ready();
-  assert.deepEqual(h.loads, [{url: "https://github.com/Aztilux/SunbirdPlugins/releases/download/focusVC-v" + version + "/focusVC.dll", digest: hash}]);
+  assert.deepEqual(h.loads, [{url: "https://github.com/Aztilux/SunbirdPlugins/releases/download/focus-vc-v" + version + "/focus-vc.dll", digest: hash}]);
   assert.deepEqual(h.commands, [{handle: 0, symbol: "focus", command: "35"}, {handle: 0, symbol: "focus", command: "?"}]);
   assert.deepEqual(h.sleeps, [20]);
   assert.equal(h.settings.percent.min, 0);
@@ -222,7 +222,7 @@ test("permission warning falls back to a toast on a legacy host", async t => {
 });
 
 for (const [reason, expected] of [
-  ["download failed", /Check the focusVC .* DLL/],
+  ["download failed", /Check the focus-vc .* DLL/],
   ["init returned 2", /This Discord build is not supported/],
   ["init returned 4", /could not enable profile tracking/],
   ["init returned 5", /could not enable volume control/]
@@ -238,9 +238,9 @@ for (const [reason, expected] of [
 }
 
 for (const [name, response, expected] of [
-  ["malformed reply", () => "not a valid reply", /Check the focusVC .* DLL/],
-  ["non-string reply", () => null, /Check the focusVC .* DLL/],
-  ["native exception", () => { throw Error("native failed"); }, /Check the focusVC .* DLL/],
+  ["malformed reply", () => "not a valid reply", /Check the focus-vc .* DLL/],
+  ["non-string reply", () => null, /Check the focus-vc .* DLL/],
+  ["native exception", () => { throw Error("native failed"); }, /Check the focus-vc .* DLL/],
   ["unsupported media", () => ",3,0,0,0,0,0", /This Discord build is not supported/],
   ["failed volume hook", () => ",5,0,0,0,0,0", /could not enable volume control/]
 ]) {
