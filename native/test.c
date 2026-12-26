@@ -39,7 +39,7 @@ static void *profile(void *out,const u8 *owner,void *x,void *y,void *z) {
     return out;
 }
 static void renderCard(u8 *owner,const char *id) {
-    *(usize *)(owner+0x22e8)=parse(id,18);
+    *(usize *)(owner+PROFILE_ID)=parse(id,18);
     CHECK(onProfile(session,owner,0,0,session)==session);
 }
 static void fakeClick(const void *const *args,void *entity,void *window,void *cx) {
@@ -66,11 +66,11 @@ static void *fakeNew(void *out,const void *caller) { CHECK(caller==callerLocatio
 static void *fakePath(void *out,void *src,const char *path,usize n) {
     CHECK(src!=out && n==20);
     for (usize i=0;i<n;++i) CHECK(path[i]=="icons/Headphones.svg"[i]);
-    *(u8 **)((u8 *)out+1040)=svgStyle;
+    *(u8 **)((u8 *)out+SVG_STYLE)=svgStyle;
     return out;
 }
 static void *fakeSvgAny(void *out,void *src) {
-    CHECK(*(u8 **)((u8 *)src+1040)==svgStyle);
+    CHECK(*(u8 **)((u8 *)src+SVG_STYLE)==svgStyle);
     CHECK(*(usize *)(svgStyle+488)==remLength(14));
     CHECK(*(usize *)(svgStyle+496)==remLength(14));
     CHECK(*(u32 *)(svgStyle+136)==1 && equal(*(float *)(svgStyle+140),0.41f));
@@ -84,28 +84,50 @@ static void fakePush(void *dest,void *child) {
     CHECK(((Element *)child)->fields[0]==123);
     pushes++;
 }
-// A small mapped-image fixture: independently known FNV-1a of "hello".
-static void testSignatureGuard(void) {
-    u8 image[256]={0};
-    Site site={160,5,0x4f9f2cabu};
-    CHECK(!matches(0,200,&site,1));
-    CHECK(!matches(image,200,&site,1));
+// A small mapped image with one executable section.
+static u8 image[0x1200];
+static void testLocator(void) {
+    Site one={"68 65 >6c 6c 6f 21 e8 ? ? ? ? 90",0};
+    CHECK(!locate(0,&one,1) && !locate(image,&one,1));
     image[0]='M'; image[1]='Z'; image[60]=64;
     image[64]='P'; image[65]='E';
     image[68]=0x64; image[69]=0x86;
+    image[70]=1;                       // One section
+    image[84]=0xf0;                    // Optional header size
     image[88]=11; image[89]=2;
-    image[145]=1;
-    for (usize i=0;i<5;i++) image[160+i]="hello"[i];
-    CHECK(matches(image,200,&site,1));
-    image[72]=123;
-    image[145]=0; image[144]=220;
-    CHECK(matches(image,200,&site,1));
-    CHECK(!matches(image,221,&site,1));
-    image[160]='H';
-    CHECK(!matches(image,200,&site,1));
-    image[160]='h';
-    site.rva=218;
-    CHECK(!matches(image,200,&site,1));
+    image[145]=0x12;                   // SizeOfImage
+    u8 *section=image+64+24+0xf0;
+    section[9]=2; section[13]=0x10;    // 0x200 bytes at 0x1000
+    section[39]=0x20;                  // Executable
+    static const u8 code[]={'h','e','l','l','o','!',0xe8,1,2,0,0,0x90};
+    u8 *text=image+0x1000;
+    for (u32 i=0;i<sizeof(code);i++) text[0x43+i]=code[i];
+    CHECK(locate(image,&one,1) && one.at==text+0x43);
+    CHECK(callee(one.at+6)==text+0x43+11+0x201 && !callee(one.at));
+    CHECK(isCode(one.at,one.code) && !isCode(one.at+1,one.code) && !isCode(0,one.code));
+    // A moved function is still found; relocated bytes do not matter.
+    text[0x43]=0;
+    for (u32 i=0;i<sizeof(code);i++) text[0x1f4+i]=code[i];
+    text[0x1f4+7]=99;
+    CHECK(locate(image,&one,1) && one.at==text+0x1f4);
+    // Ambiguous, changed, truncated or non-executable code is refused.
+    text[0x43]='h';
+    CHECK(!locate(image,&one,1));
+    text[0x43]=0; text[0x1f4+5]='?';
+    CHECK(!locate(image,&one,1));
+    text[0x1f4+5]='!'; section[8]=0xff; section[9]=1;
+    CHECK(!locate(image,&one,1));
+    section[8]=0; section[9]=2; section[39]=0;
+    CHECK(!locate(image,&one,1));
+    section[39]=0x20; section[9]=3;
+    CHECK(!locate(image,&one,1));
+    // Every signature here must be well formed, with its rarest bytes fixed.
+    for (u32 i=0;i<COUNT(desktop);i++) {
+        static Signature s;
+        parseCode(&s,desktop[i].code);
+        CHECK(s.len>=30 && s.len<sizeof(s.byte) && s.anchor+4<=s.len);
+        for (u32 k=0;k<4;k++) CHECK(s.fixed[s.anchor+k]);
+    }
 }
 // Use a controlled clock for expiry boundaries. A different user cannot
 // consume the gesture, and the intended user cannot consume it twice.
@@ -145,7 +167,7 @@ static void testVolumeBounds(void) {
     CHECK(!enabled && !marker && participant(parse(a,18))<0);
 }
 void mainCRTStartup(void) {
-    testSignatureGuard();
+    testLocator();
     testVoiceArm();
     CHECK(!parse(a,14) && !parse("18446744073709551616",20));
     CHECK(!parse(0,18) && !parse("11111111111111x111",18));

@@ -30,64 +30,176 @@ static usize context;
 static Hook install;
 static void (*redraw)(usize);
 
-// Check entry points and caller before touching any code.
-// Only validate the start of profile(), as Sunbird decorates its interior.
-typedef struct { u32 rva, bytes, fnv; } Site;
-static const Site desktop[] = {
-    {0x13df1a4, 256, 0xc5cf0e7e}, // profile identity
-    {0x5da1a4c, 1772, 0x8e3cd427}, // voice-user-name
-    {0x597a6f0, 638, 0xb81033b1}, // caller passing the owned display name
-    {0xa6f5170, 45, 0x17d3f41a}, // call-site validation for the voice-name builder
-    {0x122a3e0, 2481, 0x261c01ab}, // drop_in_place for the profile view
-    {0x5bc14c0, 779, 0x04758d21}, // voice-row click callback
-    {0x5d2e286, 870, 0xbace7d9b}, // voice-card popover builder
-    {0x59fb95b, 146, 0x4428df53}, // voice-row caller of the popover builder
-    {0xa6604e0, 64, 0xaabfb9c2}, // Div::child(Div), name leaf
-    {0x5b63ba0, 52, 0xa22b437b}, // voice click closure adapter
-    {0x5c26160, 83, 0xd249e958}, // same closure, consuming adapter
-    {0x5b3812c, 64, 0xd5a65ff4} // voice-row registration of callback
-};
-// GPUI's own SVG and Div builders. Svg::path can already be hooked by
-// Sunbird, so validate its body past the entry patch and call the public
-// entry as the client does.
-static const Site graphics[] = {
-    {0xa717b20, 64, 0x36ec84ea},
-    {0xa1c2090, 64, 0x9e5756dd},
-    {0xa59fe40, 55, 0xcbda9ba2},
-    {0xa717920, 64, 0xd4016b43},
-    {0xa740e90, 64, 0xe27e2c55},
-    {0xa72dc70, 64, 0x66182127},
-    {0xa65bf20, 64, 0x533bd7c3},
-    {0xa7413f0, 5, 0x3da101f8},
-    {0xa604a30, 64, 0x38044657},
-    {0x168be522, 20, 0x16268e09}
-};
-static const Site media[] = {
-    {0x51e000, 689, 0x2ea8ed3c}, // connection drop
-    {0x5ac1b0, 56, 0x6155bcdb}, // set user volume
-    {0x5abf70, 254, 0x579e2837}, // disconnect user
-    {0x5ab750, 836, 0x3531fcd1} // connect user
-};
+// Find code by its instructions instead of a fixed address, so a Phoenix
+// update that only moves functions keeps working. "?" skips relocated bytes
+// (call targets and RIP offsets). Structure offsets stay in the signature: a
+// layout change must fail here, before any hook is installed.
+// ">" marks the rarest four fixed bytes, which the scan looks for first.
+typedef struct { const char *code; u8 *at; } Site;
+typedef struct { u8 byte[256], fixed[256]; u32 len, anchor, found; } Signature;
+#define COUNT(xs) (sizeof(xs)/sizeof((xs)[0]))
+#define SITES 16
 static u32 word(const u8 *p) {
     return p[0] | (u32)p[1]<<8 | (u32)p[2]<<16 | (u32)p[3]<<24;
 }
-#define COUNT(xs) (sizeof(xs)/sizeof((xs)[0]))
-static int matches(const u8 *base,u32 requiredEnd,const Site *sites,usize count) {
-    if (!base || base[0]!='M' || base[1]!='Z') return 0;
-    const u8 *pe=base+word(base+60);
-    // Check the mapped ranges and code we use, independent of the build timestamp.
-    if (word(pe)!=0x4550 || (word(pe+4)&0xffff)!=0x8664 || (word(pe+24)&0xffff)!=0x20b) return 0;
-    u32 size=word(pe+80);
-    if (size<requiredEnd) return 0;
-    for (usize i=0;i<count;i++) {
-        const Site *s=sites+i;
-        if (s->rva>=size || s->bytes>size-s->rva) return 0;
-        u32 h=2166136261u;
-        for (u32 j=0;j<s->bytes;++j) h=(h^base[s->rva+j])*16777619u;
-        if (h!=s->fnv) return 0;
+static u32 nibble(char c) { return (u32)(c<='9' ? c-'0' : c-'a'+10); }
+static void parseCode(Signature *s,const char *code) {
+    s->len=s->anchor=s->found=0;
+    while (*code && s->len<sizeof(s->byte)) {
+        if (*code==' ') { code++; continue; }
+        if (*code=='>') { s->anchor=s->len; code++; continue; }
+        s->fixed[s->len]=*code!='?';
+        s->byte[s->len]=0;
+        if (*code=='?') code++;
+        else { s->byte[s->len]=(u8)(nibble(code[0])<<4 | nibble(code[1])); code+=2; }
+        s->len++;
     }
+}
+static int sameCode(const u8 *at,const Signature *s) {
+    for (u32 i=0;i<s->len;i++) if (s->fixed[i] && at[i]!=s->byte[i]) return 0;
     return 1;
 }
+// Every signature must match exactly once in the executable sections.
+static int locate(u8 *base,Site *sites,u32 count) {
+    static Signature signs[SITES];
+    static u8 first[65536];
+    if (!base || base[0]!='M' || base[1]!='Z' || count>SITES) return 0;
+    const u8 *pe=base+word(base+60);
+    if (word(pe)!=0x4550 || (word(pe+4)&0xffff)!=0x8664 || (word(pe+24)&0xffff)!=0x20b) return 0;
+    for (u32 i=0;i<sizeof(first);i++) first[i]=0;
+    for (u32 i=0;i<count;i++) {
+        parseCode(&signs[i],sites[i].code);
+        first[word(signs[i].byte+signs[i].anchor)&0xffff]=1;
+        sites[i].at=0;
+    }
+    u32 size=word(pe+80), sections=word(pe+6)&0xffff;
+    const u8 *section=pe+24+(word(pe+20)&0xffff);
+    for (;sections--;section+=40) {
+        u32 length=word(section+8), start=word(section+12);
+        if (!(word(section+36)&0x20000000)) continue; // Not executable.
+        if (start>=size || length>size-start) return 0;
+        u8 *code=base+start;
+        for (u32 i=0;i+4<=length;i++) {
+            if (!first[*(const unsigned short *)(code+i)]) continue;
+            u32 value=word(code+i);
+            for (u32 k=0;k<count;k++) {
+                Signature *s=&signs[k];
+                if (value!=word(s->byte+s->anchor) || i<s->anchor ||
+                    s->len>length-(i-s->anchor)) continue;
+                u8 *at=code+i-s->anchor;
+                if (!sameCode(at,s)) continue;
+                sites[k].at=at;
+                s->found++;
+            }
+        }
+    }
+    for (u32 i=0;i<count;i++) if (signs[i].found!=1) return 0;
+    return 1;
+}
+static int isCode(const u8 *at,const char *code) {
+    static Signature s;
+    parseCode(&s,code);
+    return at && sameCode(at,&s);
+}
+// Destination of a direct call, or 0 if there is no call at this address.
+static u8 *callee(u8 *at) {
+    return *at==0xe8 ? at+5+(int)word(at+1) : 0;
+}
+enum { PROFILE_VIEW, PROFILE_DROP, ROW_CALLER, VOICE_ROW, NAME_LEAF, VOICE_CLICK, VOICE_CARD,
+    CARD_CALLER, SVG_NEW, SVG_PATH, SVG_INTO_ANY, DIV_STYLE, PUSH_ANY };
+static Site desktop[]={
+    // Profile identity: reads the user id at PROFILE_ID.
+    [PROFILE_VIEW]={"55 41 57 41 56 41 55 41 54 56 57 >53 b8 48 1a 00 00 e8 ? ? ? ? 48 29 c4 48 8d ac 24 80 00 00 "
+     "00 0f 29 bd b0 19 00 00 0f 29 b5 a0 19 00 00 48 c7 85 98 19 00 00 fe ff ff ff 4d 89 cc 4c 89 "
+     "c3 48 89 d7 48 89 8d 28 15 00 00 48 8b 85 30 1a 00 00 44 8a ba 71 2c 00 00 4c 8b 28 48 89 d1 "
+     "4c 89 ea e8 ? ? ? ? 88 85 8c 19 00 00 83 bf 68 1c 00 00 ff 74 0a 8a 87 e5 1f 00 00 34 01 eb "
+     "02 b0 01 0f b6 c0 31 c9 80 bd 8c 19 00 00 00 0f 45 c8 89 8d b8 18 00 00 48 8d 93 d8 07 00 00 "
+     "4c 8d 05 ? ? ? ? 48 8d b5 b0 0c 00 00 48 89 f1 e8 ? ? ? ? b9 a0 3a 00 00 48 03 0e 4c 8d b7 "
+     "60 26 00 00 4c 89 f2 e8 ? ? ? ? 90 4c 89 a5 a8 17 00 00",0},
+    // drop_in_place for the same profile view.
+    [PROFILE_DROP]={"55 48 83 ec 30 48 8d 6c 24 30 48 c7 45 f8 fe ff ff ff 48 >8b 81 28 25 00 00 48 ff 08 48 89 "
+     "4d f0 75 11 48 8b 45 f0 48 8d 88 28 25 00 00 e8 ? ? ? ? 90 48 8b 45 f0 48 8d 88 68 26 00 00 "
+     "e8 ? ? ? ? 90 48 8b 45 f0 48 8d 88 f0 24 00 00 e8 ? ? ? ? 90 48 8b 45 f0 48 8d 88 f8 26 00 "
+     "00",0},
+    // Caller passing the owned display name to the voice row.
+    [ROW_CALLER]={"88 44 24 >30 44 88 7c 24 28 48 8d 85 90 02 00 00 48 89 44 24 20 48 8d 8d 70 02 00 00 48 8b "
+     "95 58 02 00 00 4c 8b 85 60 02 00 00 4d 89 e9 e8 ? ? ? ? 90 c6 85 cf 02 00 00 00 48 8d 4d d8 "
+     "e8 ? ? ? ?",0},
+    // voice-user-name builder.
+    [VOICE_ROW]={"55 41 57 41 56 41 54 56 57 53 48 >81 ec 70 0a 00 00 48 8d ac 24 80 00 00 00 48 c7 85 e8 09 "
+     "00 00 fe ff ff ff 4d 89 ce 4d 89 c7 48 89 d7 48 89 ce 48 8b 9d 78 0a 00 00 c6 85 d1 09 00 00 "
+     "01 48 89 d9 e8 ? ? ? ? 90 4c 8b a5 70 0a 00 00 48 8b 48 10 48 8b 40 18 48 85 c9 74 0f 83 f9 "
+     "01 75 06 48 83 c0 70 eb 04",0},
+    // Where that builder appends the name to its container.
+    [NAME_LEAF]={"48 8d 8d 60 03 00 00 48 8d 95 c8 08 00 00 49 89 f8 e8 ? ? ? ? >90 8a 85 58 0a 00 00 4c 8d 85 "
+     "08 06 00 00 41 88 00 8a 85 d2 09 00 00 88 85 e3 09 00 00 b0 01 88 85 e2 09 00 00 88 85 e1 09 "
+     "00 00 88 9d e0 09 00 00 48 8d 8d d0 02 00 00 48 8d 95 60 03 00 00",0},
+    // Voice-row click callback, with the event and captured user id.
+    [VOICE_CLICK]={"55 41 57 41 56 41 55 41 54 56 57 53 48 81 ec f8 00 00 00 48 8d ac 24 80 00 00 00 0f 29 7d 60 "
+     "0f 29 75 50 48 c7 45 48 fe ff ff ff 4c 89 ce 4d 89 c6 48 89 >d3 4c 8b 21 48 8b 49 08 4d 8b "
+     "2c 24 49 8b 7c 24 08 49 83 fd 01 75 06 80 79 2e 02 75 72 41 80 7c 24 31 00 0f 84 ? ? ? ? 4c "
+     "89 f2 e8 ? ? ? ? 0f 28 f0 0f 28 f9 49 8d 54 24 20 4c 8b 0e 4c 8d 7d f8 4c 89 f9 4d 89 f0"
+     " e8 ? ? ? ? 49 8b 54 24 28",0},
+    // Voice-card popover builder.
+    [VOICE_CARD]={"55 41 57 41 56 41 54 56 57 53 48 81 ec 10 06 00 00 48 8d ac 24 80 00 00 00 48 c7 85 88 05 00 "
+     "00 fe ff ff ff >44 89 c8 49 89 d6 48 89 cb 4c 8b 8d f8 05 00 00 48 8d 8d 68 05 00 00 48 89 "
+     "11 48 89 4c 24 20 48 8d b5 60 03 00 00 48 89 f1 44 89 c2 41 89 c0 e8 ? ? ? ? 48 8b 0e 48 83 "
+     "f9 02 0f 84 ? ? ? ? 4c 8b 85 68 03 00 00",0},
+    // Voice-row caller of the popover builder.
+    [CARD_CALLER]={">8b 9a 60 16 00 00 44 8b b2 64 16 00 00 c6 85 2c 06 00 00 01 4c 89 f9 e8 ? ? ? ? 90 49 8b 0f "
+     "c6 85 2c 06 00 00 01 48 89 4c 24 28 48 89 44 24 20 48 8d 8d 00 06 00 00 48 89 fa 41 89 d8 45 "
+     "89 f1 e8 ? ? ? ? 90 48 8d 9d 50 02 00 00 41 b8 88 00 00 00 48 89 d9 48 8b 95 20 06 00 00",0},
+    // GPUI's own SVG and Div builders.
+    [SVG_NEW]={"56 48 83 ec 20 48 89 ce e8 ? ? ? ? >c7 86 00 05 00 00 ff ff ff ff c6 86 50 05 00 00 ff c6 86 "
+     "68 05 00 00 ff 48 c7 86 98 05 00 00 00 00 00 00 c6 86 80 05 00 00 ff 48 89 f0 48 83 c4 20 5e "
+     "c3",0},
+    // Svg::path can already be hooked by Sunbird, so this starts past its entry.
+    [SVG_PATH]={"90 48 8b 45 c8 48 89 45 e0 0f 10 45 b8 0f 29 45 d0 48 8b 45 f8 48 8d 88 50 05 00 00 48 89 4d "
+     "f0 0f >b6 80 50 05 00 00 3c ff 74 26 3c 19 72 22 48 8b 45 f8 48 8b 80 58 05 00 00 f0 48 ff "
+     "08 75 11 48 8b 45 f8 48 8d 88 58 05 00 00 e8 ? ? ? ? 90 48 8b 45 e0 48 8b 4d f0 48 89 41 10 "
+     "0f 28 45 d0 0f 11 01 41 b8 a8 05 00 00 48 89 f1 48 8b 55 f8 e8 ? ? ? ? 48 89 f0 48 83 c4 78 "
+     "5e 5d c3",0},
+    // Svg::flex_none, then Svg::into_any_element right after it.
+    [SVG_INTO_ANY]={"56 48 83 ec 20 48 89 ce 48 8b 82 48 04 00 00 0f 28 05 ? ? ? ? 0f 11 80 f0 00 00 00 b9 ff ff "
+     "ff ff 48 89 88 38 02 00 00 41 b8 a8 05 00 00 48 89 f1 e8 ? ? ? ? 48 89 f0 48 83 c4 20 5e c3 "
+     "56 57 48 81 ec c8 05 00 00 48 89 ce 48 8d 7c 24 >20 41 b8 a8 05 00 00 48 89 f9 e8 ? ? ? ? 48 "
+     "89 f1 48 89 fa e8 ? ? ? ? 48 89 f0 48 81 c4 c8 05 00 00 5f 5e c3",0},
+    // Style of a Div.
+    [DIV_STYLE]={"48 83 ec 28 48 8b 01 48 85 c0 74 >06 80 78 10 00 74 10 48 8b 41 08 48 8b 80 48 04 00 00 48 "
+     "83 c4 28 c3 48 8d 0d ? ? ? ? 4c 8d 05 ? ? ? ? ba 81 00 00 00 e8 ? ? ? ? 0f 0b",0},
+    // Appends to a Div's children.
+    [PUSH_ANY]={"55 41 56 56 57 53 48 81 ec 90 00 00 00 48 8d ac 24 80 00 00 00 48 c7 45 08 fe ff ff ff 48 89 "
+     "d7 48 89 ce 0f 10 02 0f 10 4a 10 0f 29 45 e0 0f 29 4d f0 48 >8b 5d e0 31 c9 48 85 db 0f 95 "
+     "c1 48 8b 46 40 ba 02 00 00 00 48 83 f8 03 72 07 48 89 c2",0},
+};
+// Div::child, called at NAME_LEAF. It appends through PUSH_ANY at parent+64.
+static const char childCode[]=
+    "55 56 48 83 ec 78 48 8d 6c 24 70 48 c7 45 00 fe ff ff ff 48 89 55 f8 48 89 ce 48 8d 4d b0 4c "
+    "89 c2 e8 ? ? ? ? 90 0f 10 45 b0 0f 10 4d c0 0f 29 4d e0 0f 29 45 d0 48 8b 45 f8 48 8d 48 40 "
+    "48 8d 55 d0 e8";
+enum { MEDIA_DROP, MEDIA_VOLUME, MEDIA_DISCONNECT, MEDIA_CONNECT };
+static Site media[]={
+    // Connection drop.
+    [MEDIA_DROP]={"55 56 48 83 ec 48 48 8d 6c 24 40 48 c7 45 00 fe ff ff ff 48 89 4d f8 e8 ? ? ? ? 90 48 8b 45 "
+     "f8 >48 8b 88 10 01 00 00 48 8b 90 18 01 00 00 48 c7 80 10 01 00 00 00 00 00 00 48 85 c9 74 "
+     "2a 48 89 4d e8 48 89 4d f0 48 83 c1 10 e8 ? ? ? ? 90 48 8b 45 f0 f0 48 ff 08 75 0a 48 8d 4d "
+     "e8",0},
+    // Set user volume.
+    [MEDIA_VOLUME]={"56 57 53 48 83 >ec 20 0f 28 c3 4c 89 c6 48 89 d7 48 8b 99 a0 00 00 00 48 83 c3 10 e8 ? ? ? ? "
+     "48 89 d9 48 89 fa 49 89 f0 0f 28 d8 48 83 c4 20 5b 5f 5e e9 ? ? ? ?",0},
+    // Disconnect user.
+    [MEDIA_DISCONNECT]={"41 57 41 56 56 57 53 48 83 ec >50 4c 89 c6 48 89 d7 48 89 cb 48 8b 89 a0 00 00 00 48 83 c1 "
+     "10 e8 ? ? ? ? 48 c7 44 24 20 01 00 00 00 48 8d 4c 24 30 41 b9 01 00 00 00 48 89 f2 45 31 c0 "
+     "e8 ? ? ? ? 4c 8b 74 24 38 83 7c 24 30 01 0f 84 ? ? ? ? 4c 8b 7c 24 40 48 85 f6 74 0e 4c 89 "
+     "f9 48 89 fa 49 89 f0 e8 ? ? ? ? 4c 89 74 24 38",0},
+    // Connect user.
+    [MEDIA_CONNECT]={"55 41 57 41 56 41 55 41 54 56 57 53 48 81 ec d8 00 00 00 48 8d ac 24 80 00 00 00 >0f 29 75 "
+     "40 48 c7 45 38 fe ff ff ff 45 89 cd 4c 89 c6 48 89 55 30 48 89 cb 4c 8b a1 a0 00 00 00 48 c7 "
+     "44 24 20 01 00 00 00 48 8d 4d d0 41 b9 01 00 00 00 4c 89 c2 45 31 c0 e8 ? ? ? ? 4c 8b 7d d8 "
+     "83 7d d0 01 0f 84 ? ? ? ? 4c 8b b5 c8 00 00 00",0},
+};
+// Layout fixed by the signatures above.
+enum { PROFILE_ID=0x2660, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
 
 // The in-process media interface accepts a borrowed decimal user id. The
 // original setter copies it onto its queue. Only the live connection holding
@@ -303,7 +415,7 @@ static void onProfileDrop(void *owner) {
     redrawMarker(before);
 }
 static void *onProfile(void *out,const u8 *owner,void *a,void *b,void *c) {
-    usize id=*(const usize *)(owner+0x22e8);
+    usize id=*(const usize *)(owner+PROFILE_ID);
     AcquireSRWLockExclusive(&guard);
     usize before=LOAD(marker);
     if (enabled && id) {
@@ -364,10 +476,10 @@ static void green(u8 *style) {
 static __declspec(noinline) void makeHeadphones(Element *out) {
     // Exact sizes from this build's SVG layout. The constructors initialize
     // owned values, and the next builder consumes each of them.
-    __declspec(align(16)) u8 fresh[1376], icon[1376];
+    __declspec(align(16)) u8 fresh[SVG_SIZE], icon[SVG_SIZE];
     svgNew(fresh,callerLocation);
     svgPath(icon,fresh,headphones,sizeof(headphones)-1);
-    u8 *style=*(u8 **)(icon+1040);
+    u8 *style=*(u8 **)(icon+SVG_STYLE);
     if (style) {
         length(style,488,14);
         length(style,496,14);
@@ -436,48 +548,56 @@ static const Cue *soundCue(char command) {
     return command=='s' ? &cue : &exitCue;
 }
 static int status;
-#define ATTACH(mod,sites,k,target,original) \
-    install(context,(mod)+(sites)[k].rva,(void *)(target),(void **)&(original))
+#define ATTACH(site,target,original) \
+    install(context,(site).at,(void *)(target),(void **)&(original))
 static int bindMedia(void) {
     u8 *base=GetModuleHandleW(L"discord_media_core.dll");
     if (!base) return 0; // May be loaded only once voice is initialized.
-    if (!matches(base,0x343d2f8+25*sizeof(usize),media,COUNT(media))) return 3;
-    const usize *vt=(const usize *)(base+0x343d2f8);
-    if (vt[1]!=0x288 || vt[2]!=8 || vt[0]!=(usize)(base+media[0].rva) ||
-        vt[24]!=(usize)(base+media[1].rva) || vt[20]!=(usize)(base+media[2].rva) ||
-        vt[18]!=(usize)(base+media[3].rva)) return 3;
-    if (ATTACH(base,media,0,onDrop,dropOriginal) ||
-        ATTACH(base,media,1,onVolume,volumeOriginal) ||
-        ATTACH(base,media,2,onDisconnect,disconnectOriginal) ||
-        ATTACH(base,media,3,onConnect,connectOriginal)) return 5;
+    if (!locate(base,media,COUNT(media))) return 3;
+    if (ATTACH(media[MEDIA_DROP],onDrop,dropOriginal) ||
+        ATTACH(media[MEDIA_VOLUME],onVolume,volumeOriginal) ||
+        ATTACH(media[MEDIA_DISCONNECT],onDisconnect,disconnectOriginal) ||
+        ATTACH(media[MEDIA_CONNECT],onConnect,connectOriginal)) return 5;
+    return 1;
+}
+static u8 *childDiv;
+static int bindInterface(u8 *base) {
+    if (!locate(base,desktop,COUNT(desktop))) return 0;
+    u8 *row=desktop[VOICE_ROW].at, *caller=desktop[ROW_CALLER].at;
+    u8 *leaf=desktop[NAME_LEAF].at, *cardCaller=desktop[CARD_CALLER].at;
+    // The return addresses below only mean something if these calls still
+    // connect the functions found above.
+    if (callee(caller+0x2d)!=row || leaf!=row+0x561) return 0;
+    if (callee(cardCaller+0x41)!=desktop[VOICE_CARD].at) return 0;
+    childDiv=callee(leaf+0x11);
+    if (!isCode(childDiv,childCode) || callee(childDiv+0x43)!=desktop[PUSH_ANY].at) return 0;
+    // Any static source location will do. Borrow the one this row passes to
+    // its first Div: lea rdx,[rip+x].
+    u8 *location=row+0x1ea;
+    if (!isCode(location,"48 8d 15 ? ? ? ? 48 8d 8d ? ? ? ? e8")) return 0;
+    callerLocation=location+7+(int)word(location+3);
+    rowReturn=caller+0x32;
+    voiceCardReturn=cardCaller+0x46;
+    nameChildReturn=leaf+0x16;
+    svgNew=(CreateNode)desktop[SVG_NEW].at;
+    svgPath=(SetPath)(desktop[SVG_PATH].at-0x29);
+    svgIntoAny=(MoveNode)(desktop[SVG_INTO_ANY].at+0x40);
+    divStyle=(StyleOf)desktop[DIV_STYLE].at;
+    pushAny=(PushChild)desktop[PUSH_ANY].at;
     return 1;
 }
 EXPORT int sunbird_native_init(const Sunbird *api) {
     if (!api || api->version!=1 || !api->hook) return 1;
-    u8 *app=GetModuleHandleW(0);
-    if (!matches(app,0x131bbc78+3*sizeof(usize),desktop,COUNT(desktop))) return 2;
-    if (!matches(app,0x131bbc78+3*sizeof(usize),graphics,COUNT(graphics))) return 2;
-    const usize *profileType=(const usize *)(app+0x131bbc78);
-    if (profileType[0]!=(usize)(app+desktop[4].rva) ||
-        profileType[1]!=0x2740 || profileType[2]!=8) return 2;
+    if (!bindInterface(GetModuleHandleW(0))) return 2;
     context=api->context;
     install=api->hook;
     redraw=api->redraw;
-    callerLocation=app+0x130d13b0;
-    svgNew=(CreateNode)(app+graphics[0].rva);
-    svgPath=(SetPath)(app+graphics[1].rva-0x20);
-    svgIntoAny=(MoveNode)(app+graphics[2].rva);
-    divStyle=(StyleOf)(app+graphics[5].rva);
-    pushAny=(PushChild)(app+graphics[6].rva);
-    rowReturn=app+desktop[2].rva+0x235;
-    voiceCardReturn=app+0x59fb9ed;
-    nameChildReturn=app+0x5da1fc3;
-    if (ATTACH(app,desktop,4,onProfileDrop,profileDropOriginal) ||
-        ATTACH(app,desktop,0,onProfile,profileOriginal) ||
-        ATTACH(app,desktop,1,onRow,rowOriginal) ||
-        ATTACH(app,desktop,5,onVoiceClick,voiceClickOriginal) ||
-        ATTACH(app,desktop,6,onVoiceCard,voiceCardOriginal) ||
-        ATTACH(app,desktop,8,onNameChild,childOriginal)) return 4;
+    if (ATTACH(desktop[PROFILE_DROP],onProfileDrop,profileDropOriginal) ||
+        ATTACH(desktop[PROFILE_VIEW],onProfile,profileOriginal) ||
+        ATTACH(desktop[VOICE_ROW],onRow,rowOriginal) ||
+        ATTACH(desktop[VOICE_CLICK],onVoiceClick,voiceClickOriginal) ||
+        ATTACH(desktop[VOICE_CARD],onVoiceCard,voiceCardOriginal) ||
+        install(context,childDiv,(void *)onNameChild,(void **)&childOriginal)) return 4;
     makeCue();
     status=bindMedia();
     if (status>1) return status;

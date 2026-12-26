@@ -1,5 +1,5 @@
 // @description Open a profile from the voice list to lower other voices. Close it to restore their volume.
-// @version 0.3.8
+// @version 0.3.9
 // @author Aztilux
 // @platform windows-x86_64
 // @permissions native
@@ -7,8 +7,8 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.3.8";
-  const sha256 = "14824091a233dd22e7ca92b5f035f68000c4b3a39994c6b74d2e7179d0330477";
+  const version = "0.3.9";
+  const sha256 = "c646011a6817dbe48d3ca3467eaae280711a33009130c1bfc38d72a58ccd4e29";
   let library, closed = false, active = "", problem = "Starting the audio engine.";
   let nativeDenied = false, dismissWarning;
   const options = p.settings.define({
