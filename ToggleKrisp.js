@@ -2,7 +2,7 @@
 // @version 0.2.3
 // @author Aztilux
 // @platform windows-x86_64
-// @min-discord 2026-12-18
+// @min-discord 2026-12-17
 // @permissions native global-shortcuts
 "use strict";
 
