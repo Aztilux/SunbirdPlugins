@@ -40,6 +40,7 @@ function verifyScript(script) {
   const hashes = [...script.matchAll(/const sha256 = "([a-f0-9]{64})";/g)];
   assert.equal(hashes.length, 1, "Expected one pinned DLL hash");
   assert.match(script, /^\/\/ @permissions native\r?$/m);
+  assert.match(script, /^\/\/ @min-discord \d{4}-\d\d-\d\d\r?$/m, "Missing or invalid @min-discord");
   assert(!/__DLL_HASH__|__VERSION__/.test(script), "Unexpanded release template");
   const base = "https://github.com/Aztilux/FocusVC/releases/download/v";
   // The already-published 0.3.4 JS has a literal URL. New builds use the

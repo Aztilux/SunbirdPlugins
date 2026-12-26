@@ -2,6 +2,7 @@
 // @version 0.3.9
 // @author Aztilux
 // @platform windows-x86_64
+// @min-discord 2026-12-18
 // @permissions native
 "use strict";
 
@@ -103,7 +104,7 @@
       decoration?.update?.();
       const reason = String(e);
       if (/user hasn't allowed this library yet|waiting for the user to allow native code/i.test(reason)) return permissionProblem();
-      problem = /init returned [123]/.test(reason) ? "Unsupported Phoenix or audio engine layout."
+      problem = /init returned [123]/.test(reason) ? "This Discord build is not supported. Update Discord and focusVC, then restart."
         : /init returned 4/.test(reason) ? "Sunbird could not enable profile tracking and the voice indicator."
         : /init returned 5/.test(reason) ? "Sunbird could not enable volume control."
         : "Check the focusVC " + version + " DLL and native code permission.";

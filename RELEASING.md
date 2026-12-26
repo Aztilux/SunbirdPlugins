@@ -29,7 +29,7 @@ The compiled Windows x64 DLL lives in `native/focusVC.dll`. Its SHA-256 is pinne
 
 When you change `native/voice.c`, `native/kernel32.def` or `native/winmm.def`:
 
-1. Bump `@version` in `focusVC.js`.
+1. Bump `@version` in `focusVC.js`. If the signatures no longer match older Discord builds, raise `@min-discord` to the day in the new build's release string (`0.1.0-dev.20261218001534` is `2026-12-18`).
 2. Run `./build.ps1 -UpdateNative` (pass `-LLVM <directory>` if clang and lld are not on PATH). It compiles and tests the DLL, updates the repository DLL and source fingerprint, then updates the JS and packages the release.
 3. Commit the native source, DLL, fingerprint and root JS together, and push to `main`.
 

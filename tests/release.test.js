@@ -70,6 +70,8 @@ for (const [name, change, error] of [
   ["placeholder digest", s => s.replace(hash, "__DLL_HASH__"), /pinned DLL hash/],
   ["malformed digest", s => s.replace(hash, "not-a-hash"), /pinned DLL hash/],
   ["missing native permission", s => s.replace("// @permissions native", ""), /@permissions native/],
+  ["missing minimum Discord build", s => s.replace(/^\/\/ @min-discord .+$/m, ""), /@min-discord/],
+  ["malformed minimum Discord build", s => s.replace(/^\/\/ @min-discord .+$/m, "// @min-discord 2.0.101989"), /@min-discord/],
   ["wrong DLL URL", s => s.replace("/focusVC.dll", "/wrong.dll"), /Wrong native URL/]
 ]) {
   test("script verifier rejects " + name, () => assert.throws(() => verifyScript(change(script)), error));

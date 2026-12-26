@@ -18,10 +18,10 @@ A [Sunbird](https://sunbird.tools/) plugin that helps you hear one person clearl
 
 | Platform | Supported |
 | --- | --- |
-| Windows x64 | Discord Phoenix, with Sunbird |
+| Windows x64 | Current Discord Phoenix (2.0.101989 or later), with Sunbird |
 | macOS, Linux, mobile | Not supported |
 
-focusVC checks native functions before enabling hooks. A Phoenix update can change those functions even when the version number is the only visible change.
+focusVC checks native functions before enabling hooks. Only current Discord builds are supported. On an older build, Sunbird does not load the plugin and asks you to update Discord first. A later Discord update can change those functions; the plugin then stays off until it is updated.
 
 ## Install
 
@@ -72,7 +72,7 @@ If installing from the root URL immediately after a new version is pushed, wait 
 
 - **Native code required:** review and approve focusVC's native code permission in Sunbird if you trust the plugin.
 - **No change in volume:** use **Check audio** while in a call. If the engine is waiting or existing participants were not detected, rejoin with focusVC enabled.
-- **Unsupported layout** — A required native function or data structure has changed. Check for a plugin update.
+- **Unsupported layout** — A required native function or data structure has changed. Update Discord and the plugin, then restart Discord.
 
 If the problem persists, [open an issue](https://github.com/Aztilux/FocusVC/issues) with your Sunbird and Phoenix versions, the circumstances of the bug and the **Check audio** output. Do not include your token or other private information.
 

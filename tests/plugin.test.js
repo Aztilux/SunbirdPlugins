@@ -223,7 +223,7 @@ test("permission warning falls back to a toast on a legacy host", async t => {
 
 for (const [reason, expected] of [
   ["download failed", /Check the focusVC .* DLL/],
-  ["init returned 2", /Unsupported Phoenix or audio engine layout/],
+  ["init returned 2", /This Discord build is not supported/],
   ["init returned 4", /could not enable profile tracking/],
   ["init returned 5", /could not enable volume control/]
 ]) {
@@ -241,7 +241,7 @@ for (const [name, response, expected] of [
   ["malformed reply", () => "not a valid reply", /Check the focusVC .* DLL/],
   ["non-string reply", () => null, /Check the focusVC .* DLL/],
   ["native exception", () => { throw Error("native failed"); }, /Check the focusVC .* DLL/],
-  ["unsupported media", () => ",3,0,0,0,0,0", /Unsupported Phoenix or audio engine layout/],
+  ["unsupported media", () => ",3,0,0,0,0,0", /This Discord build is not supported/],
   ["failed volume hook", () => ",5,0,0,0,0,0", /could not enable volume control/]
 ]) {
   test(name + " during active focus: restore, refresh, stop polling and report", async t => {
