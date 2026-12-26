@@ -1,5 +1,5 @@
 // @description Toggle Krisp with a global key.
-// @version 0.2.1
+// @version 0.2.2
 // @author Aztilux
 // @platform windows-x86_64
 // @permissions native global-shortcuts
@@ -7,8 +7,8 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.2.1";
-  const sha256 = "1224267522ddc8330e911ba192027a3a3516e33802d834934bf507fcc28143ba";
+  const version = "0.2.2";
+  const sha256 = "54f94bb2a610734c3535898585ed1a5163dc0ba60d9b430a4b45ae5993e3ea44";
   let library, remove, closed = false, busy = false, recording = false, generation = 0;
   let problem = "Starting Krisp control.";
   const options = p.settings.define({
@@ -94,7 +94,7 @@
       if (closed) return;
       library = id;
     } catch (e) {
-      problem = /init returned 2/.test(String(e)) ? "Unsupported Phoenix version." : "Check the ToggleKrisp DLL and native code permission.";
+      problem = /init returned 2/.test(String(e)) ? "Unsupported Phoenix layout." : "Check the ToggleKrisp DLL and native code permission.";
       notify(problem);
       return;
     }

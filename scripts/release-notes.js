@@ -51,7 +51,7 @@ function renderReleaseNotes({version, previousTag, warning, commits}) {
     "",
     "**A. Plugin repository (recommended for updates).** Add this repository:",
     "```text",
-    "Aztilux/SunbirdPlugins",
+    "https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json",
     "```",
     "",
     "**B. Install Plugin from URL.** Paste the direct installation link:",

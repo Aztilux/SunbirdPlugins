@@ -15,10 +15,10 @@ A [Sunbird](https://sunbird.tools/) plugin that lets you toggle Krisp noise supp
 
 | Platform | Supported |
 | --- | --- |
-| Windows x64 | Discord Phoenix **2.0.101652**, with Sunbird |
+| Windows x64 | Discord Phoenix, with Sunbird |
 | macOS, Linux, mobile | Not supported |
 
-ToggleKrisp uses native hooks tied to this Phoenix build. A Discord update may make it incompatible until the plugin is updated.
+ToggleKrisp checks native functions before enabling hooks. A Phoenix update can change those functions even when the version number is the only visible change.
 
 ## Install
 
@@ -31,10 +31,10 @@ Pick one of these methods:
 In Discord, open **Settings → Sunbird**, add a plugin repository and enter:
 
 ```text
-Aztilux/SunbirdPlugins
+https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json
 ```
 
-Select **ToggleKrisp** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins). It offers both plugins and checks for new releases hourly.
+Select **ToggleKrisp** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins).
 
 **B. Install from a URL.**
 
@@ -58,7 +58,7 @@ If installing from the root URL immediately after a new version is pushed, wait 
 2. Press one key, for example **F8**. No shortcut is assigned by default. Escape cancels. Other apps also receive the key, so avoid keys you type frequently.
 3. Join a voice call and press the key to toggle Krisp. Press again to switch back. Check the noise suppression popout for the actual state. The plugin checks the switch state. It cannot verify the processed audio.
 
-Sunbird records the key on the plugin page. This Phoenix build has no native Krisp action in **Keybinds**.
+Sunbird records the key on the plugin page.
 
 ### Settings
 
@@ -74,7 +74,7 @@ Sunbird records the key on the plugin page. This Phoenix build has no native Kri
 
 - **No response** — Check native code and global shortcut permissions. Try the shortcut with Discord visible. Requests expire after 1.2 seconds if the UI does not process them. Once pressed, the plugin waits up to 3 seconds for the switch to change without pressing it again.
 - **Locked switch** — Check the input profile and system noise suppression in Discord's Voice & Video settings. The plugin respects Discord's disabled switch.
-- **Unsupported version** — Check the Phoenix build above. Keep the compatibility checks enabled.
+- **Unsupported layout** — A required native function or data structure has changed. Check for a plugin update.
 
 If the problem persists, [open an issue](https://github.com/Aztilux/ToggleKrisp/issues) with your Sunbird and Phoenix versions and the message shown. Do not include your token or other private information.
 

@@ -21,7 +21,31 @@ static int crossings(const Cue *cue) {
     for (int i=1;i<GAP;i++) if (cue->sample[i-1]<=0 && cue->sample[i]>0) count++;
     return count;
 }
+#define CHECK(x) do { if (!(x)) ExitProcess(__LINE__); } while (0)
+static void testSignatureGuard(void) {
+    u8 image[256]={0};
+    Site site={160,5,0x4f9f2cabu};
+    CHECK(!matches(0,200,&site,1));
+    CHECK(!matches(image,200,&site,1));
+    image[0]='M'; image[1]='Z'; image[60]=64;
+    image[64]='P'; image[65]='E';
+    image[68]=0x64; image[69]=0x86;
+    image[88]=11; image[89]=2;
+    image[145]=1;
+    for (usize i=0;i<5;i++) image[160+i]="hello"[i];
+    CHECK(matches(image,200,&site,1));
+    image[72]=123;
+    image[145]=0; image[144]=220;
+    CHECK(matches(image,200,&site,1));
+    CHECK(!matches(image,221,&site,1));
+    image[160]='H';
+    CHECK(!matches(image,200,&site,1));
+    image[160]='h';
+    site.rva=218;
+    CHECK(!matches(image,200,&site,1));
+}
 void mainCRTStartup(void) {
+    testSignatureGuard();
     makeCues();
     if (sizeof(Cue)!=44+2*SAMPLES || up.size+8!=sizeof(Cue)) ExitProcess(11);
     if (crossings(&up)<35 || crossings(&down)<crossings(&up)+9) ExitProcess(12);

@@ -1,4 +1,4 @@
-// Sunbird native ABI v1. Windows x64, Phoenix 2.0.101652.
+// Sunbird native ABI v1. Windows x64.
 typedef unsigned char u8;
 typedef unsigned int u32;
 typedef unsigned long long usize;
@@ -66,10 +66,13 @@ static u32 word(const u8 *p) {
     return p[0] | (u32)p[1]<<8 | (u32)p[2]<<16 | (u32)p[3]<<24;
 }
 #define COUNT(xs) (sizeof(xs)/sizeof((xs)[0]))
-static int matches(const u8 *base,u32 stamp,u32 size,const Site *sites,usize count) {
+static int matches(const u8 *base,u32 requiredEnd,const Site *sites,usize count) {
     if (!base || base[0]!='M' || base[1]!='Z') return 0;
     const u8 *pe=base+word(base+60);
-    if (word(pe)!=0x4550 || word(pe+8)!=stamp || word(pe+80)!=size) return 0;
+    // Check the mapped ranges and code we use, independent of the build timestamp.
+    if (word(pe)!=0x4550 || (word(pe+4)&0xffff)!=0x8664 || (word(pe+24)&0xffff)!=0x20b) return 0;
+    u32 size=word(pe+80);
+    if (size<requiredEnd) return 0;
     for (usize i=0;i<count;i++) {
         const Site *s=sites+i;
         if (s->rva>=size || s->bytes>size-s->rva) return 0;
@@ -146,7 +149,7 @@ static void onFinish(u8 *app) {
 EXPORT int sunbird_native_init(const Sunbird *api) {
     if (!api || api->version!=1 || !api->hook || !api->redraw) return 1;
     u8 *base=GetModuleHandleW(0);
-    if (!matches(base,1928212024u,535044096u,desktop,COUNT(desktop))) return 2;
+    if (!matches(base,0x13680e90+sizeof(usize),desktop,COUNT(desktop))) return 2;
     if (*(u8 **)(base+0x13680e90)!=base+desktop[5].rva) return 2;
     makeCues();
     voice=(Global)(base+desktop[1].rva);

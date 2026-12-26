@@ -13,7 +13,7 @@ Wait for **Build and release ToggleKrisp** to finish before installing the new v
 https://raw.githubusercontent.com/Aztilux/ToggleKrisp/main/ToggleKrisp.js
 ```
 
-For automatic updates, add `Aztilux/SunbirdPlugins` in Sunbird. The shared catalog checks this project's latest release hourly. Keep publishing `external.json` with each release.
+After publishing, copy this plugin’s entry from the release manifest into [the shared catalog](https://github.com/Aztilux/SunbirdPlugins/blob/main/external.json). Preserve the other entries.
 
 ## Version numbers
 
@@ -51,7 +51,7 @@ Then verify the real release package and native tests (Windows x64, clang and ll
 
 The JS tests run the real plugin in a simulated Sunbird host and exercise loading, recording and removing shortcuts, cancellation, errors and unload. Release tests verify version consistency, tamper detection and release notes. The native executable tests the actual C logic without a running client. An optional binary signature check runs when a local Phoenix build is available (or specify `node test.js <path-to-Discord.exe>`).
 
-Before publishing, smoke-test the supported Phoenix version in an actual call:
+Before publishing, smoke-test your current Phoenix build in an actual call:
 
 - Install the manual ZIP, grant both permissions, then record F8. Check the actual Krisp switch after pressing F8 with Discord focused and with a game focused.
 - Hold the key, release it and press again. Verify one change per press. Change the switch manually and test again.
