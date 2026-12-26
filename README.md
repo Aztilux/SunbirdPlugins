@@ -5,7 +5,7 @@
 | Plugin | Description | Platform |
 | --- | --- | --- |
 | [focus-vc](focus-vc) | Open a profile from the voice list to lower other voices. Close it to restore their volume. | Windows x64 |
-| [ToggleKrisp](ToggleKrisp) | Toggle Krisp noise suppression with a global key. | Windows x64 |
+| [toggle-krisp](toggle-krisp) | Toggle Krisp noise suppression with a global key. | Windows x64 |
 
 > [!WARNING]
 > These are vibe-coded, AI-assisted projects. They are experimental and require native code permission, which lets their DLL run inside Discord with the same privileges as the client. Review the source and only grant permission if you trust it.
