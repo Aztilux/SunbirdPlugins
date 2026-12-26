@@ -58,7 +58,7 @@ Before publishing, smoke-test your current Phoenix build in an actual call. Mock
 - Test focus with sound disabled, then switch accounts or disable the plugin while focused and verify restoration.
 - Deny native permission and confirm the warning is clear; re-enable permission and reload the plugin.
 
-### ToggleKrisp
+### toggle-krisp
 
 - Install the manual ZIP, grant both permissions, then record F8. Check the actual Krisp switch after pressing F8 with Discord focused and with a game focused.
 - Hold the key, release it and press again. Verify one change per press. Change the switch manually and test again.
@@ -93,7 +93,7 @@ The last argument is the previous tag; leave it out for a first release. This pr
 
 ## Add a plugin
 
-1. Create a folder with the plugin's name, containing `<plugin>.js`, `plugin.json`, `README.md`, `native/` and `tests/plugin.test.js`. Copy ToggleKrisp as a starting point.
+1. Create a folder with the plugin's name, containing `<plugin>.js`, `plugin.json`, `README.md`, `native/` and `tests/plugin.test.js`. Copy `toggle-krisp` as a starting point.
 2. In `plugin.json`, set the permissions, warning, linked system libraries and expected signatures.
 3. Add it to the table in [README.md](README.md).
 

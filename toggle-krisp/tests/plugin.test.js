@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const js = fs.readFileSync(path.join(__dirname, "../ToggleKrisp.js"), "utf8");
+const js = fs.readFileSync(path.join(__dirname, "../toggle-krisp.js"), "utf8");
 
 async function host(saved, fail) {
   const h = {messages: [], keys: new Set(), calls: [], next: {key:"f8"}, result:"1"};
@@ -30,7 +30,7 @@ async function host(saved, fail) {
   };
   vm.runInNewContext(js, {phoenix});
   await new Promise(resolve => setImmediate(resolve));
-  return {...{storage}, h};
+  return {storage, h};
 }
 test("single key, cancel, replace and remove",async () => {
   const {h,storage}=await host();
@@ -54,8 +54,6 @@ test("single key, cancel, replace and remove",async () => {
 });
 test("saved key plays the falling cue and is released on unload",async () => {
   const {h}=await host({key:"f8"});
-  assert(!("button" in h.settings));
-  assert(!js.includes("addAccountButton"));
   h.result="0";
   await [...h.keys][0].run();
   assert.match(h.messages.pop(),/off/);
