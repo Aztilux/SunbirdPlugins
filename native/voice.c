@@ -209,6 +209,16 @@ static Site desktop[]={
 static const char childNodeCode[]=
     "55 56 48 81 ec 88 00 00 00 48 8d ac 24 80 00 00 00 48 c7 45 00 fe ff ff ff 48 89 d6 48 8d 45 "
     "f0 48 89 08 48 8d 4d d0 48 89 41 f8 c7 01 00 00 00 00 48 89 51 08 c6 45 ff 01 48 89 c1 e8";
+// Sets a node's icon, called by LIST_ICON.
+static const char setIconCode[]=
+    "55 56 48 81 ec 88 00 00 00 48 8d ac 24 80 00 00 00 48 c7 45 00 fe ff ff ff 48 89 d6 48 8d 45 "
+    "f0 48 89 08 48 8d 4d d0 48 89 41 f8 c7 01 02 00 00 00 0f 10 02 0f 10 4a 0c 0f 11 41 04 0f 11 "
+    "49 10 c6 45 ff 01 48 89 c1 e8 ? ? ? ? 90 48 8d 55 a8 c7 02 02 00 00 00 0f 10 06 0f 10 4e 0c "
+    "0f 11 42 04 0f 11 4a 10";
+// Sets a node's display to flex, called by LIST_ICON.
+static const char setFlexCode[]=
+    "55 48 83 ec 30 48 8d 6c 24 30 48 c7 45 f8 fe ff ff ff 48 8d 45 f0 48 89 08 48 89 c1 e8 ? ? ? ? "
+    "90 c6 80 77 02 00 00 01 48 8b 45 f0 48 83 c4 30 5d c3";
 // Div::child, called at NAME_LEAF. It appends through PUSH_ANY at parent+64.
 static const char childCode[]=
     "55 56 48 83 ec 78 48 8d 6c 24 70 48 c7 45 00 fe ff ff ff 48 89 55 f8 48 89 ce 48 8d 4d b0 4c "
@@ -236,7 +246,7 @@ static Site media[]={
      "83 7d d0 01 0f 84 ? ? ? ? 4c 8b b5 c8 00 00 00",0},
 };
 // Layout fixed by the signatures above.
-enum { PROFILE_ID=0x2660, OPEN_LABELS=0x108, OPEN_ID=0x118, LIST_ID=0xe0, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
+enum { PROFILE_ID=0x2660, OPEN_LABELS=0x108, OPEN_ID=0x118, LIST_ID=0xe0, NODE_DISPLAY=0x277, DISPLAY_NONE=3, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
 
 // The in-process media interface accepts a borrowed decimal user id. The
 // original setter copies it onto its queue. Only the live connection holding
@@ -261,10 +271,10 @@ static Voice voices[LIMIT];
 static int selected = -1, enabled;
 static u32 percent = 20;
 static void *guard;
-static usize marker, lastProfile, lastOwner, profileCount, closeCount, voiceClicks, voiceCards;
+static usize marker, shown, showAt, lastProfile, lastOwner, profileCount, closeCount, voiceClicks, voiceCards;
 // Only retain the identity of the profile. It may have been destroyed by
 // the time the plugin thread consumes the latest open/close transition.
-static usize focusOwner, requested;
+static usize requested;
 // A profile is shared by DMs, guild members and voice. Only accept a fresh
 // voice-row gesture or a newly opened, voice-specific card for that user.
 static usize armedUser, armedUntil, visibleVoiceCard;
@@ -280,15 +290,47 @@ static int takeVoice(usize id,usize now) {
     return 1;
 }
 static int changed;
+// Discord can replace a profile's view just after opening it, before or after
+// dropping the first one. During that time a new view of the same person takes
+// over the focus instead of ending it. Views that were already open never do.
+// A row that changes, or a full redraw, in the middle of the click makes Discord
+// close the profile it is opening. Volumes change at once, the icon waits.
+#define SETTLE_MS 500ULL
+#define HANDOVER_MS 3000ULL
+#define GRACE_MS 300ULL
+#define VIEWS 16
+typedef struct { usize owner; int focus; } View;
+static View views[VIEWS];
+static usize focusSince, endAt;
+static View *viewOf(usize owner) {
+    for (int i=0;i<VIEWS;i++) if (views[i].owner==owner) return &views[i];
+    return 0;
+}
+static View *addView(usize owner) {
+    View *v=viewOf(owner);
+    for (int i=0;!v && i<VIEWS;i++) if (!views[i].owner) v=&views[i];
+    for (int i=0;!v && i<VIEWS;i++) if (!views[i].focus) v=&views[i];
+    if (v && v->owner!=owner) { v->owner=owner; v->focus=0; }
+    return v;
+}
+static int focusViews(void) {
+    int n=0;
+    for (int i=0;i<VIEWS;i++) n+=views[i].owner && views[i].focus;
+    return n;
+}
 static void requestFocus(usize owner,usize id) {
-    focusOwner=owner;
+    for (int i=0;i<VIEWS;i++) views[i].focus=0;
+    View *v=id ? addView(owner) : 0;
+    if (v) v->focus=1;
+    focusSince=GetTickCount64();
+    endAt=0;
     requested=id;
     changed=1;
-    // The voice row can render before the plugin thread consumes the request.
     STORE(marker,id);
+    showAt=focusSince+SETTLE_MS;
 }
-static void redrawMarker(usize before) {
-    if (before!=LOAD(marker) && redraw) redraw(context);
+static void redrawShown(usize before) {
+    if (before!=LOAD(shown) && redraw) redraw(context);
 }
 static usize activeId(void) { return selected<0 ? 0 : voices[selected].id; }
 static usize parse(const char *id,usize len) {
@@ -358,7 +400,6 @@ static void onVolume(void *c,const char *id,usize n,float gain) {
 static int participant(usize id);
 static void onDisconnect(void *c,const char *digits,usize n) {
     AcquireSRWLockExclusive(&guard);
-    usize before=LOAD(marker);
     int i=find(c,parse(digits,n));
     if (i>=0 && enabled) {
         if (selected==i) {
@@ -371,11 +412,9 @@ static void onDisconnect(void *c,const char *digits,usize n) {
     }
     ReleaseSRWLockExclusive(&guard);
     LOAD(disconnectOriginal)(c,digits,n);
-    redrawMarker(before);
 }
 static void onDrop(void *c) {
     AcquireSRWLockExclusive(&guard);
-    usize before=LOAD(marker);
     for (int i=0;i<LIMIT;i++) if (voices[i].connection==c) {
         if (selected==i) {
             selected=-1;
@@ -387,7 +426,6 @@ static void onDrop(void *c) {
     if (requested && participant(requested)<0) requestFocus(0,0);
     ReleaseSRWLockExclusive(&guard);
     LOAD(dropOriginal)(c);
-    redrawMarker(before);
 }
 static int participant(usize id) {
     int best=-1, size=0;
@@ -463,23 +501,25 @@ static Profile profileOriginal;
 static Drop profileDropOriginal;
 static void onProfileDrop(void *owner) {
     AcquireSRWLockExclusive(&guard);
-    usize before=LOAD(marker);
     if (enabled) {
         if (lastOwner==(usize)owner) lastOwner=lastProfile=0;
-        if (focusOwner==(usize)owner) {
+        View *v=viewOf((usize)owner);
+        int focused=v && v->focus;
+        if (v) v->owner=0, v->focus=0;
+        if (focused && !focusViews()) {
+            usize now=GetTickCount64();
             closeCount++;
             if (armedUser==requested) armVoice(0,0);
-            requestFocus(0,0);
+            if (now-focusSince<HANDOVER_MS) endAt=now+GRACE_MS;
+            else requestFocus(0,0);
         }
     }
     ReleaseSRWLockExclusive(&guard);
     LOAD(profileDropOriginal)(owner);
-    redrawMarker(before);
 }
 static void *onProfile(void *out,const u8 *owner,void *a,void *b,void *c) {
     usize id=*(const usize *)(owner+PROFILE_ID);
     AcquireSRWLockExclusive(&guard);
-    usize before=LOAD(marker);
     if (enabled && id) {
         int fresh=id!=lastProfile || (usize)owner!=lastOwner;
         if (fresh) {
@@ -487,13 +527,20 @@ static void *onProfile(void *out,const u8 *owner,void *a,void *b,void *c) {
             lastOwner=(usize)owner;
             profileCount++;
         }
-        int fromVoice=takeVoice(id,GetTickCount64());
+        usize now=GetTickCount64();
+        int fromVoice=takeVoice(id,now), known=viewOf((usize)owner)!=0;
+        View *v=addView((usize)owner);
         if (fresh && fromVoice && participant(id)>=0) requestFocus((usize)owner,id);
-        else if (fresh && focusOwner==(usize)owner && requested!=id) requestFocus(0,0);
+        else if (v && v->focus && requested!=id) {
+            v->focus=0;
+            if (!focusViews()) requestFocus(0,0);
+        } else if (v && !known && requested==id && now-focusSince<HANDOVER_MS) {
+            v->focus=1;
+            endAt=0;
+        }
     }
     ReleaseSRWLockExclusive(&guard);
     void *result=LOAD(profileOriginal)(out,owner,a,b,c);
-    redrawMarker(before);
     return result;
 }
 
@@ -562,11 +609,11 @@ static void decorateName(void *parent) {
 }
 static void *onNameChild(void *out,void *parent,void *child) {
     if (__builtin_return_address(0)==nameChildReturn && LOAD(drawingThread)==GetCurrentThreadId() &&
-        LOAD(drawingId) && LOAD(marker)==LOAD(drawingId)) decorateName(parent);
+        LOAD(drawingId) && LOAD(shown)==LOAD(drawingId)) decorateName(parent);
     return LOAD(childOriginal)(out,parent,child);
 }
 static void *onRow(void *out,usize id,usize a,usize b,void *name,u8 d,u8 e,u32 f,void *g,void *h) {
-    if (!id || LOAD(marker)!=id || __builtin_return_address(0)!=rowReturn)
+    if (!id || LOAD(shown)!=id || __builtin_return_address(0)!=rowReturn)
         return LOAD(rowOriginal)(out,id,a,b,name,d,e,f,g,h);
     u32 oldThread=LOAD(drawingThread);
     usize oldId=LOAD(drawingId);
@@ -578,15 +625,27 @@ static void *onRow(void *out,usize id,usize a,usize b,void *name,u8 d,u8 e,u32 f
     return result;
 }
 
-// The newer list already has a helper for its muted and deafened icons. Let it
-// build the headphones too, so Discord owns every value in the node.
+// Build the headphones with the functions behind that list's own muted and
+// deafened icons, so Discord owns every value in the node. Leave out their
+// tooltip: it would take the mouse from the row. Discord closes an open profile
+// when its row gains or loses a child, so every row always has the icon and it
+// takes no space until that person is focused.
 typedef struct { const char *name; usize len; u8 rest[0x40]; } Icon;
 typedef void *(*ListRow)(const u8 *,void *,float,void *,void *);
 typedef void *(*ChildNode)(void *,void *);
-typedef void *(*ListIcon)(const char *,usize,usize,u32,u32,const void *);
+typedef void *(*NewNode)(void);
+typedef void *(*NameNode)(void *,const char *,usize,usize);
+typedef void *(*StyleNode)(void *);
+typedef u8 *(*NodeStyle)(void **);
+typedef struct { u32 kind,unused,color,rest[3]; unsigned short icon,flags; } IconSpec;
+typedef void *(*SetIcon)(void *,const IconSpec *);
 static ListRow listRowOriginal;
 static ChildNode childNodeOriginal;
-static ListIcon listIcon;
+static NewNode newNode;
+static NameNode nameNode;
+static StyleNode iconFixed, iconFlex;
+static SetIcon setIcon;
+static NodeStyle nodeStyle;
 static void *childNode,*listNameReturn;
 static const char *listIconName;
 static u32 headphonesIcon;
@@ -605,24 +664,23 @@ static u32 findIcon(const Icon *icons,u32 count,const u8 *base,usize size) {
     }
     return 0;
 }
-static void *addListIcon(void *row,usize id) {
-    // A short string stored in place: its length, then the text.
-    static const __declspec(align(8)) char tooltip[24]="\x07""Focused";
+static void *addListIcon(void *row,usize id,int visible) {
     if (!headphonesIcon) return row;
     // The same green as above, as RRGGBBAA.
-    return LOAD(childNodeOriginal)(row,listIcon(listIconName,15,id,headphonesIcon,0x36d981ff,tooltip));
+    IconSpec spec={1,0,0x36d981ff,{0},(unsigned short)headphonesIcon,0x100};
+    void *icon=setIcon(iconFlex(iconFixed(nameNode(newNode(),listIconName,15,id))),&spec);
+    if (!visible) nodeStyle(&icon)[NODE_DISPLAY]=DISPLAY_NONE;
+    return LOAD(childNodeOriginal)(row,icon);
 }
 static void *onChildNode(void *parent,void *child) {
-    if (__builtin_return_address(0)==listNameReturn && LOAD(drawingThread)==GetCurrentThreadId() &&
-        LOAD(drawingId) && LOAD(marker)==LOAD(drawingId)) parent=addListIcon(parent,LOAD(drawingId));
+    if (__builtin_return_address(0)==listNameReturn && LOAD(drawingThread)==GetCurrentThreadId() && LOAD(drawingId))
+        parent=addListIcon(parent,LOAD(drawingId),LOAD(shown)==LOAD(drawingId));
     return LOAD(childNodeOriginal)(parent,child);
 }
 static void *onListRow(const u8 *person,void *theme,float scale,void *a,void *b) {
-    usize id=*(const usize *)(person+LIST_ID);
-    if (!id || LOAD(marker)!=id) return LOAD(listRowOriginal)(person,theme,scale,a,b);
     u32 oldThread=LOAD(drawingThread);
     usize oldId=LOAD(drawingId);
-    STORE(drawingId,id);
+    STORE(drawingId,*(const usize *)(person+LIST_ID));
     STORE(drawingThread,GetCurrentThreadId());
     void *result=LOAD(listRowOriginal)(person,theme,scale,a,b);
     STORE(drawingThread,oldThread);
@@ -704,7 +762,16 @@ static int bindInterface(u8 *base) {
     if (!isCode(childNode,childNodeCode)) return 0;
     listNameReturn=name+0x38;
     u8 *icon=desktop[LIST_ICON].at, *path=desktop[ICON_PATH].at;
-    listIcon=(ListIcon)icon;
+    u8 *spec=callee(icon+0x10c);
+    if (!isCode(spec,setIconCode)) return 0;
+    newNode=(NewNode)callee(icon+0x2e);
+    nameNode=(NameNode)callee(icon+0x44);
+    iconFixed=(StyleNode)callee(icon+0x51);
+    u8 *flex=callee(icon+0x5e);
+    if (!isCode(flex,setFlexCode)) return 0;
+    iconFlex=(StyleNode)flex;
+    nodeStyle=(NodeStyle)callee(flex+0x1c);
+    setIcon=(SetIcon)spec;
     listIconName=(const char *)(icon+0x6f+(int)word(icon+0x6b));
     headphonesIcon=findIcon((const Icon *)(path+0x11+(int)word(path+0xd)),word(path+0x53),
         base,word(base+word(base+60)+80));
@@ -736,19 +803,22 @@ EXPORT int sunbird_native_init(const Sunbird *api) {
 static void reset(void) {
     choose(-1,20);
     STORE(marker,0);
+    STORE(shown,0);
+    showAt=0;
     for (int i=0;i<LIMIT;i++) voices[i].connection=0;
-    requested=focusOwner=lastProfile=lastOwner=profileCount=closeCount=voiceClicks=voiceCards=0;
+    requested=focusSince=endAt=lastProfile=lastOwner=profileCount=closeCount=voiceClicks=voiceCards=0;
+    for (int i=0;i<VIEWS;i++) views[i].owner=0, views[i].focus=0;
     armVoice(0,0);
     visibleVoiceCard=0;
     changed=0;
 }
 EXPORT void sunbird_native_unload(void) {
     AcquireSRWLockExclusive(&guard);
-    usize before=LOAD(marker);
+    usize before=LOAD(shown);
     enabled=0;
     reset();
     ReleaseSRWLockExclusive(&guard);
-    redrawMarker(before);
+    redrawShown(before);
 }
 static u32 decimal(char *dst,usize value) {
     if (value<10) { dst[0]=(char)('0'+value); return 1; }
@@ -764,16 +834,25 @@ EXPORT void focus(const char *arg,usize n,Reply reply,void *slot) {
     u32 len=0;
     int sound=0;
     AcquireSRWLockExclusive(&guard);
-    usize before=LOAD(marker);
+    usize before=LOAD(shown);
     if (enabled && n) {
-        if (*arg=='-') { requestFocus(0,0); armVoice(0,0); changed=0; choose(-1,percent); }
+        if (*arg=='-') {
+            requestFocus(0,0); armVoice(0,0); changed=0; choose(-1,percent);
+            // The caller may stop polling after this, so do not leave the icon.
+            showAt=0; STORE(shown,0);
+        }
         else if (*arg=='!') reset();
         else if (*arg=='s') sound=selected>=0 && requested==activeId();
         else if (*arg=='e') sound=selected<0;
-        else if (*arg=='?' && changed) {
-            int target=requested ? participant(requested) : -1;
-            changed=0;
-            if (target!=selected) choose(target,percent);
+        else if (*arg=='?') {
+            usize now=GetTickCount64();
+            if (endAt && now>=endAt) requestFocus(0,0);
+            if (showAt && now>=showAt) { showAt=0; STORE(shown,marker); }
+            if (changed) {
+                int target=requested ? participant(requested) : -1;
+                changed=0;
+                if (target!=selected) choose(target,percent);
+            }
         } else if (n<=2 && *arg>='0' && *arg<='9') {
             u32 v=*arg-'0';
             if (n==2) v=arg[1]>='0' && arg[1]<='9' ? 10*v+(arg[1]-'0') : 100;
@@ -797,7 +876,7 @@ EXPORT void focus(const char *arg,usize n,Reply reply,void *slot) {
     result[len++]=',';
     len+=decimal(result+len,voiceCards);
     ReleaseSRWLockExclusive(&guard);
-    redrawMarker(before);
+    redrawShown(before);
     if (sound) PlaySoundW((const unsigned short *)soundCue(*arg),0,0x7);
     reply(slot,result,len);
 }

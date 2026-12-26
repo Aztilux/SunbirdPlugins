@@ -7,12 +7,12 @@ static int calls;
 static char answer[96];
 static const char a[]="111111111111111111",b[]="222222222222222222",c[]="333333333333333333";
 static char session[2];
-static u8 card[0x2800], other[0x2800];
+static u8 card[0x2800], other[0x2800], old[0x2800];
 static int closed;
 static int redraws;
 static void fakeRedraw(usize ctx) { CHECK(ctx==context); redraws++; }
 static void closeProfile(void *owner) {
-    CHECK(owner==card || owner==other);
+    CHECK(owner==card || owner==other || owner==old);
     closed++;
 }
 static int equal(float x,float y) { return x-y<0.0001f && y-x<0.0001f; }
@@ -35,7 +35,7 @@ static void join(void *conn,const char *id,usize len,u32 audio,const u32 *video,
 static void leave(void *conn,const char *id,usize len) { (void)conn; (void)id; (void)len; }
 static void drop(void *conn) { (void)conn; }
 static void *profile(void *out,const u8 *owner,void *x,void *y,void *z) {
-    CHECK((owner==card || owner==other) && x==0 && y==0 && z==session);
+    CHECK((owner==card || owner==other || owner==old) && x==0 && y==0 && z==session);
     return out;
 }
 static void renderCard(u8 *owner,const char *id) {
@@ -103,11 +103,20 @@ static void fakePush(void *dest,void *child) {
 }
 // The newer list: its own icon helper, then the row's child function.
 static int listIcons,listChildren;
-static void *fakeListIcon(const char *name,usize len,usize id,u32 icon,u32 color,const void *tooltip) {
-    const char *text=tooltip;
-    CHECK(name==listIconName && len==15 && id==drawingId && icon==2 && color==0x36d981ff);
-    CHECK(text[0]==7 && text[1]=='F' && text[7]=='d' && !text[8]);
-    listIcons++;
+static int steps;
+static void *fakeNode(void) { CHECK(!steps); steps=1; return svgStyle; }
+static void *fakeName(void *node,const char *name,usize len,usize id) {
+    CHECK(node==svgStyle && steps==1 && name==listIconName && len==15 && id==drawingId);
+    steps=2; return node;
+}
+static void *fakeFixed(void *node) { CHECK(node==svgStyle && steps==2); steps=3; return node; }
+static u8 nodeFields[0x280];
+static u8 *fakeNodeStyle(void **node) { CHECK(*node==rowStyle); return nodeFields; }
+static void *fakeFlex(void *node) { CHECK(node==svgStyle && steps==3); nodeFields[NODE_DISPLAY]=1; steps=4; return node; }
+static void *fakeIcon(void *node,const IconSpec *spec) {
+    CHECK(node==svgStyle && steps==4 && sizeof(*spec)==0x1c);
+    CHECK(spec->kind==1 && spec->color==0x36d981ff && spec->icon==2 && spec->flags==0x100);
+    steps=0; listIcons++;
     return rowStyle;
 }
 static void *fakeChildNode(void *parent,void *child) {
@@ -119,7 +128,7 @@ static void *fakeListRow(const u8 *person,void *theme,float scale,void *a,void *
     CHECK(theme==rowStyle && equal(scale,1.5f) && a==svgStyle && b==(void *)person);
     if (drawingId) {
         CHECK(drawingId==*(const usize *)(person+LIST_ID) && drawingThread==GetCurrentThreadId());
-        CHECK(addListIcon(svgStyle,drawingId)==svgStyle);
+        CHECK(addListIcon(svgStyle,drawingId,shown==drawingId)==svgStyle);
     }
     return a;
 }
@@ -133,20 +142,24 @@ static void testList(void) {
     data.icons[2].name=(const char *)1;
     CHECK(!findIcon(data.icons,3,base,sizeof(data)));
     static u8 person[0x118];
-    listRowOriginal=fakeListRow; childNodeOriginal=fakeChildNode; listIcon=fakeListIcon;
+    listRowOriginal=fakeListRow; childNodeOriginal=fakeChildNode;
+    newNode=fakeNode; nameNode=fakeName; iconFixed=fakeFixed; iconFlex=fakeFlex; setIcon=fakeIcon; nodeStyle=fakeNodeStyle;
     listIconName="voice-user-icon"; headphonesIcon=2;
     *(usize *)(person+LIST_ID)=123;
-    // Only the focused person's row is decorated.
-    marker=0; onListRow(person,rowStyle,1.5f,svgStyle,person); CHECK(!listIcons);
-    marker=124; onListRow(person,rowStyle,1.5f,svgStyle,person); CHECK(!listIcons);
-    marker=123; CHECK(onListRow(person,rowStyle,1.5f,svgStyle,person)==svgStyle);
-    CHECK(listIcons==1 && listChildren==1 && !drawingId && !drawingThread);
+    // Every row gets the same children, or Discord closes the open profile.
+    // The icon only shows for the focused person.
+    marker=123; shown=0; onListRow(person,rowStyle,1.5f,svgStyle,person);
+    CHECK(listIcons==1 && nodeFields[NODE_DISPLAY]==DISPLAY_NONE);
+    shown=124; onListRow(person,rowStyle,1.5f,svgStyle,person);
+    CHECK(listIcons==2 && nodeFields[NODE_DISPLAY]==DISPLAY_NONE);
+    shown=123; CHECK(onListRow(person,rowStyle,1.5f,svgStyle,person)==svgStyle);
+    CHECK(listIcons==3 && listChildren==3 && nodeFields[NODE_DISPLAY]==1 && !drawingId && !drawingThread);
     // Any other caller of the shared child function is left alone.
     drawingId=123; drawingThread=GetCurrentThreadId();
-    onChildNode(svgStyle,rowStyle); CHECK(listIcons==1 && listChildren==2);
+    onChildNode(svgStyle,rowStyle); CHECK(listIcons==3 && listChildren==4);
     // Without the icon the row is still drawn.
-    headphonesIcon=0; CHECK(addListIcon(svgStyle,123)==svgStyle && listChildren==2);
-    drawingId=marker=0; drawingThread=0;
+    headphonesIcon=0; CHECK(addListIcon(svgStyle,123,1)==svgStyle && listChildren==4);
+    drawingId=marker=shown=0; drawingThread=0;
 }
 // A small mapped image with one executable section.
 static u8 image[0x1200];
@@ -230,6 +243,35 @@ static void testVolumeBounds(void) {
     sunbird_native_unload();
     CHECK(!enabled && !marker && participant(parse(a,18))<0);
 }
+// Close a profile that has been open for longer than the handover.
+static void closeProfileView(u8 *owner) { focusSince=0; onProfileDrop(owner); }
+// Discord replaces the view right after a click: the focus must survive.
+static void testHandover(void) {
+    u8 *first=card, *second=other;
+    usize id=parse(a,18);
+    renderCard(old,a);                        // Already open, e.g. in a DM
+    openCard(a); closeProfileView(card); run("?"); CHECK(!marker);
+    // New view first, then the old one goes.
+    clickVoice(a); renderCard(first,a); run("?"); CHECK(marker==id);
+    renderCard(second,a); renderCard(first,a);
+    onProfileDrop(first); run("?"); CHECK(marker==id && !endAt && activeId()==id);
+    closeProfileView(second); run("?"); CHECK(!marker && !activeId());
+    // Old view first: volumes stay lowered while waiting for the new one.
+    clickVoice(a); renderCard(first,a); run("?");
+    onProfileDrop(first); run("?"); CHECK(marker==id && endAt && activeId()==id);
+    renderCard(second,a); run("?"); CHECK(marker==id && !endAt);
+    // Nothing takes over: an old view of the same person does not count.
+    onProfileDrop(second); renderCard(old,a); CHECK(endAt);
+    endAt=1; run("?"); CHECK(!marker && !activeId());
+    // Once settled, a later profile of that person does not extend the focus.
+    clickVoice(a); renderCard(first,a); run("?"); focusSince=0;
+    renderCard(second,a); onProfileDrop(first); run("?"); CHECK(!marker);
+    // Neither does somebody else's profile.
+    onProfileDrop(second); clickVoice(a); renderCard(first,a); renderCard(second,b);
+    onProfileDrop(first); CHECK(endAt);
+    endAt=1; run("?"); CHECK(!marker);
+    onProfileDrop(second); onProfileDrop(old);
+}
 void mainCRTStartup(void) {
     testLocator();
     testVoiceArm();
@@ -263,13 +305,16 @@ void mainCRTStartup(void) {
     clickTile(a); CHECK(voiceClicks==clicks+2 && armedUser==parse(a,18));
     armVoice(0,0);
     armVoice(parse(a,18),GetTickCount64()-ARM_MS-1); renderCard(other,a); run("?"); CHECK(!marker);
-    // The marker and redraw must happen in the profile hook, not on poll.
+    // Nothing visible may change while Discord is still opening the profile.
     clickVoice(a);
     renderCard(card,a);
-    CHECK(marker==parse(a,18) && redraws==1 && selected<0);
+    CHECK(marker==parse(a,18) && !shown && !redraws && selected<0);
     CHECK(equal(output[2],110));
     run("?");
     CHECK(answer[0]=='1' && equal(output[1],80) && equal(output[2],22) && equal(output[4],77));
+    CHECK(!shown && !redraws && showAt);
+    showAt=1; run("?"); CHECK(shown==marker && redraws==1 && !showAt);
+    run("?"); CHECK(redraws==1);
     int prev=calls;
     openCard(a); openCard(a);
     CHECK(calls==prev && profileCount==3);
@@ -278,13 +323,14 @@ void mainCRTStartup(void) {
     onVolume(session,b,18,50);
     CHECK(equal(output[2],10));
     // Closing restores the latest individual levels, even on a reused view.
-    onProfileDrop(card);
-    CHECK(!marker && redraws==2 && selected>=0);
+    closeProfileView(card);
+    CHECK(!marker && shown==parse(a,18) && redraws==1 && selected>=0);
     run("?");
     CHECK(!marker && answer[0]==',' && equal(output[2],50) && equal(output[3],60) && closeCount==1);
+    CHECK(redraws==1); showAt=1; run("?"); CHECK(!shown && redraws==2);
     prev=calls;
     renderCard(card,a);
-    onProfileDrop(card);
+    closeProfileView(card);
     run("?");
     CHECK(!marker && calls==prev);
     openCard(a);
@@ -292,16 +338,16 @@ void mainCRTStartup(void) {
     // The old view can be released after the new one has opened.
     clickVoice(b); renderCard(other,b);
     CHECK(marker==parse(b,18) && activeId()==parse(a,18));
-    onProfileDrop(card);
+    closeProfileView(card);
     CHECK(marker==parse(b,18));
     run("?");
     CHECK(marker==parse(b,18) && equal(output[1],16));
     clickVoice(b); renderCard(card,b);
     run("?");
-    onProfileDrop(other);
+    closeProfileView(other);
     run("?");
     CHECK(marker==parse(b,18));
-    onProfileDrop(card);
+    closeProfileView(card);
     run("?");
     CHECK(!marker && closed==5 && equal(output[1],80));
     openCard(b);
@@ -310,10 +356,12 @@ void mainCRTStartup(void) {
     CHECK(!output[1] && !output[3]);
     run("30");
     CHECK(equal(output[1],24) && equal(output[3],18));
-    run("-");
+    showAt=1; run("?"); CHECK(shown==parse(b,18));
+    int seen=redraws;
+    run("-"); CHECK(!shown && !showAt && redraws==seen+1);
     renderCard(card,b); run("?");
     CHECK(!marker && equal(output[1],80) && equal(output[2],50) && equal(output[3],60));
-    onProfileDrop(card);
+    closeProfileView(card);
     openCard(b);
     CHECK(marker==parse(b,18));
     openCard(a);
@@ -334,18 +382,23 @@ void mainCRTStartup(void) {
     onVolume(session,b,18,110);
     openCard(a);
     CHECK(equal(output[2],22));
-    onProfileDrop(card); run("?");
+    closeProfileView(card); run("?");
+    testHandover();
     // The alternate voice-specific popover is armed only on a new opening.
     noteVoiceCard(parse(b,18),1,GetTickCount64());
     renderCard(other,b); run("?"); CHECK(marker==parse(b,18));
-    onProfileDrop(other); run("?"); CHECK(!marker);
+    closeProfileView(other); run("?"); CHECK(!marker);
     noteVoiceCard(parse(b,18),1,GetTickCount64());
     renderCard(card,b); run("?"); CHECK(!marker);
-    onProfileDrop(card);
+    closeProfileView(card);
     noteVoiceCard(parse(b,18),0,GetTickCount64());
     noteVoiceCard(parse(b,18),1,GetTickCount64());
     renderCard(card,b); run("?"); CHECK(marker==parse(b,18));
+    // Unloading cannot wait: nothing would clear the icon later.
+    showAt=1; run("?"); CHECK(shown);
+    int drawn=redraws;
     sunbird_native_unload();
+    CHECK(!shown && !showAt && redraws==drawn+1);
     CHECK(!enabled && !marker && equal(output[2],110) && equal(output[1],80));
     testVolumeBounds();
     svgNew=fakeNew;

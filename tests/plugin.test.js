@@ -18,7 +18,7 @@ function launch(t, {percent = 20, sound = true, native = true, loadError, load, 
   const h = {
     options: {percent, sound}, selected: "", status: 1, commands: [], loads: [],
     updates: [], toasts: [], notices: [], dismissals: 0, sleeps: [], polls: [],
-    response: undefined
+    response: undefined, now: 1000
   };
   const phoenix = {
     settings: {define(schema) { h.settings = schema; return h.options; }},
@@ -54,13 +54,18 @@ function launch(t, {percent = 20, sound = true, native = true, loadError, load, 
       return h.selected + "," + h.status + ",3,7,2,4,1";
     }
   };
-  vm.runInNewContext(source, {phoenix}, {filename: "focusVC.js"});
+  vm.runInNewContext(source, {phoenix, Date: {now: () => h.now}}, {filename: "focusVC.js"});
   h.ready = tick;
   h.step = async (id = h.selected) => {
     h.selected = id;
     assert.equal(h.polls.length, 1, "Exactly one pending poll");
     h.polls.shift()();
     await tick();
+  };
+  // Long enough for Discord to have finished opening the profile.
+  h.settle = async () => {
+    h.now += 600;
+    await h.step();
   };
   h.stop = async () => {
     if (h.stopped) return;
@@ -101,9 +106,31 @@ test("focus transitions refresh the voice UI and play one cue per change, not pe
   await h.step("");
   await h.step("");
   assert.deepEqual(h.calls(), ["20", "?", "?", "s", "?", "?", "s", "?", "e", "?"]);
-  assert.deepEqual(h.updates, [[], [], []]);
   assert.equal(h.decoration.render({userId: B}), null);
   assert.deepEqual(h.toasts, []);
+});
+
+test("the voice UI refreshes once per change, and never while Discord is opening the profile", async t => {
+  const h = launch(t);
+  await h.ready();
+  await h.step(A);
+  h.now += 599;
+  await h.step();
+  assert.deepEqual(h.updates, []);
+  h.now++;
+  await h.step();
+  assert.deepEqual(h.updates, [[]]);
+  await h.settle();
+  assert.deepEqual(h.updates, [[]]);
+  // Switching person closes one profile and opens the next: wait again.
+  await h.step("");
+  h.now += 300;
+  await h.step(B);
+  h.now += 500;
+  await h.step();
+  assert.deepEqual(h.updates, [[]]);
+  await h.settle();
+  assert.deepEqual(h.updates, [[], []]);
 });
 
 test("sound toggle suppresses both cues; slider forwards rounded, zero and max values", async t => {
@@ -115,7 +142,6 @@ test("sound toggle suppresses both cues; slider forwards rounded, zero and max v
   h.settings.percent.onChange(90);
   await h.step("");
   assert.deepEqual(h.calls(), ["20", "?", "?", "45", "0", "90", "?"]);
-  assert.deepEqual(h.updates, [[], []]);
   h.options.sound = true;
   await h.step(A);
   await h.step("");
@@ -248,6 +274,7 @@ for (const [name, response, expected] of [
     const h = launch(t);
     await h.ready();
     await h.step(A);
+    await h.settle();
     h.response = command => {
       if (command === "-") {
         h.selected = "";

@@ -9,9 +9,9 @@
 (() => {
   const p = phoenix, ui = p.ui;
   const version = "0.3.9";
-  const sha256 = "009443350a2013b4e65125309b071db33ae9ebb14e04a9df0174981d7d7545e8";
+  const sha256 = "48495b04756f3c3a06dff2ca18ae00d545d5443d2e5fce8111f5d69774690899";
   let library, closed = false, active = "", problem = "Starting the audio engine.";
-  let nativeDenied = false, dismissWarning;
+  let nativeDenied = false, dismissWarning, refreshAt = 0;
   const options = p.settings.define({
     percent: {
       type: "slider", title: "Other voices (%)", default: 20, min: 0, max: 90, step: 5,
@@ -49,9 +49,9 @@
     if (active !== id) {
       const old = active;
       active = id;
-      // An unchanged empty per-user decoration may not invalidate any view.
-      // Force one refresh per transition; the native marker is already set.
-      decoration?.update?.();
+      // Refresh once per transition, but not while Discord is still opening
+      // the profile: that would close it. The native icon waits as well.
+      refreshAt = Date.now() + 600;
       if (id) {
         if (options.sound) call("s");
       } else if (old && options.sound) call("e");
@@ -92,6 +92,10 @@
       sync(String(Math.round(options.percent)));
       while (!closed) {
         sync("?");
+        if (refreshAt && Date.now() >= refreshAt) {
+          refreshAt = 0;
+          decoration?.update?.();
+        }
         await p.sleep(20);
       }
     } catch (e) {
