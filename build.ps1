@@ -8,7 +8,11 @@ if ($UpdateNative) {
     $tag = "v$($Matches[1])"
     if ((git tag --list $tag) -eq $tag) { throw "Release $tag already exists. Bump @version in focusVC.js before rebuilding the release DLL." }
 }
-if (!$LLVM) { $LLVM = Split-Path (Get-Command clang.exe).Source }
+if (!$LLVM) {
+    $command = Get-Command clang.exe -ErrorAction SilentlyContinue
+    $LLVM = if ($command) { Split-Path $command.Source } else { "$env:ProgramFiles\LLVM\bin" }
+}
+if (!(Test-Path -LiteralPath "$LLVM\clang.exe")) { throw "clang.exe not found in '$LLVM'. Install LLVM or pass -LLVM <directory>." }
 $clang = Join-Path $LLVM 'clang.exe'
 $lld = Join-Path $LLVM 'lld.exe'
 function Invoke-FocusTool([string]$Program, [string[]]$Parameters) {

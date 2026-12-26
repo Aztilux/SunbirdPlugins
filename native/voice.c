@@ -105,7 +105,7 @@ static int isCode(const u8 *at,const char *code) {
 static u8 *callee(u8 *at) {
     return *at==0xe8 ? at+5+(int)word(at+1) : 0;
 }
-enum { PROFILE_VIEW, PROFILE_DROP, ROW_CALLER, VOICE_ROW, NAME_LEAF, VOICE_CLICK, VOICE_CARD,
+enum { PROFILE_VIEW, PROFILE_DROP, ROW_CALLER, VOICE_ROW, NAME_LEAF, OPEN_PROFILE, OPEN_TILE, VOICE_CARD,
     CARD_CALLER, SVG_NEW, SVG_PATH, SVG_INTO_ANY, DIV_STYLE, PUSH_ANY };
 static Site desktop[]={
     // Profile identity: reads the user id at PROFILE_ID.
@@ -134,12 +134,21 @@ static Site desktop[]={
     [NAME_LEAF]={"48 8d 8d 60 03 00 00 48 8d 95 c8 08 00 00 49 89 f8 e8 ? ? ? ? >90 8a 85 58 0a 00 00 4c 8d 85 "
      "08 06 00 00 41 88 00 8a 85 d2 09 00 00 88 85 e3 09 00 00 b0 01 88 85 e2 09 00 00 88 85 e1 09 "
      "00 00 88 9d e0 09 00 00 48 8d 8d d0 02 00 00 48 8d 95 60 03 00 00",0},
-    // Voice-row click callback, with the event and captured user id.
-    [VOICE_CLICK]={"55 41 57 41 56 41 55 41 54 56 57 53 48 81 ec f8 00 00 00 48 8d ac 24 80 00 00 00 0f 29 7d 60 "
-     "0f 29 75 50 48 c7 45 48 fe ff ff ff 4c 89 ce 4d 89 c6 48 89 >d3 4c 8b 21 48 8b 49 08 4d 8b "
-     "2c 24 49 8b 7c 24 08 49 83 fd 01 75 06 80 79 2e 02 75 72 41 80 7c 24 31 00 0f 84 ? ? ? ? 4c "
-     "89 f2 e8 ? ? ? ? 0f 28 f0 0f 28 f9 49 8d 54 24 20 4c 8b 0e 4c 8d 7d f8 4c 89 f9 4d 89 f0"
-     " e8 ? ? ? ? 49 8b 54 24 28",0},
+    // Every profile popout is opened here, from chat, member lists and voice.
+    [OPEN_PROFILE]={"55 41 57 41 56 56 57 53 48 81 ec 98 02 00 00 48 8d ac 24 80 00 00 00 48 c7 85 10 02 00 00 fe "
+     "ff ff ff 4c 89 cf 4c 89 c6 48 89 cb 48 89 95 00 02 00 00 48 8d >82 18 01 00 00 48 8d 0d ? ? "
+     "? ? 4c 8d 85 80 00 00 00 49 89 08 48 8d 0d ? ? ? ? 49 89 48 08 49 89 40 10 48 8d 05 ? ? ? ? "
+     "49 89 40 18 c6 85 0f 02 00 00 01 48 8d 15 ? ? ? ? 48 8d 4d b0 e8 ? ? ? ? 90 0f 10 45 b0 0f "
+     "29 85 c0 01 00 00 4c 8b 45 c0 4c 89 85 d0 01 00 00 48 8b 95 c8 01 00 00 48 8d 8d 80 00 00 00 "
+     "e8 ? ? ? ? 90 48 8b 85 90 00 00 00 48 89 85 f0 01 00 00 0f 10 85 80 00 00 00 0f 29 85 e0 01 "
+     "00 00 c6 85 0f 02 00 00 01 48 8d 8d c0 01 00 00 e8 ? ? ? ?",0},
+    // Its wrapper for the people shown in the call view. Nothing else calls it.
+    [OPEN_TILE]={"41 57 41 56 41 54 56 57 53 48 81 ec 58 01 00 00 0f 29 bc 24 40 01 00 00 0f 29 b4 24 30 01 00 "
+     "00 4c 89 ce 4c 89 c7 48 89 d3 49 89 ce 0f 28 b4 24 b0 01 00 00 4c 8b >a4 24 c0 01 00 00 0f "
+     "28 bc 24 d0 01 00 00 48 8b 94 24 c8 01 00 00 4c 8d 7c 24 70 41 b8 c0 00 00 00 4c 89 f9 e8 ? "
+     "? ? ? 0f 11 7c 24 60 4c 89 7c 24 58 31 c0 48 89 44 24 50 4c 89 64 24 40 48 89 44 24 30 0f 11 "
+     "74 24 20 48 c7 44 24 48 08 00 00 00 4c 89 f1 48 89 da 49 89 f8 49 89 f1 e8 ? ? ? ? 0f 28 b4 "
+     "24 30 01 00 00 0f 28 bc 24 40 01 00",0},
     // Voice-card popover builder.
     [VOICE_CARD]={"55 41 57 41 56 41 54 56 57 53 48 81 ec 10 06 00 00 48 8d ac 24 80 00 00 00 48 c7 85 88 05 00 "
      "00 fe ff ff ff >44 89 c8 49 89 d6 48 89 cb 4c 8b 8d f8 05 00 00 48 8d 8d 68 05 00 00 48 89 "
@@ -199,7 +208,7 @@ static Site media[]={
      "83 7d d0 01 0f 84 ? ? ? ? 4c 8b b5 c8 00 00 00",0},
 };
 // Layout fixed by the signatures above.
-enum { PROFILE_ID=0x2660, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
+enum { PROFILE_ID=0x2660, OPEN_LABELS=0x108, OPEN_ID=0x118, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
 
 // The in-process media interface accepts a borrowed decimal user id. The
 // original setter copies it onto its queue. Only the live connection holding
@@ -362,21 +371,46 @@ static int participant(usize id) {
     }
     return best;
 }
-typedef void (*VoiceClick)(const void *const *,void *,void *,void *);
+typedef void (*OpenProfile)(void *,const u8 *,void *,void *);
+typedef void (*OpenTile)(void *,usize,usize,usize,usize,usize,usize,usize,usize,usize);
 typedef void *(*VoiceCard)(void *,usize,u32,u32,void *,void *);
-static VoiceClick voiceClickOriginal;
+static OpenProfile openProfileOriginal;
+static OpenTile openTileOriginal;
 static VoiceCard voiceCardOriginal;
 static void *voiceCardReturn;
-static void onVoiceClick(const void *const *args,void *entity,void *window,void *cx) {
-    // Both Fn adapters pass (capture, ClickEvent) in this temporary pair.
-    const u8 *capture=args[0], *event=args[1];
-    if (capture && event && *(const usize *)(event+8)==1 && event[0x2e]<2) {
-        usize id=*(const usize *)(capture+0x28);
-        AcquireSRWLockExclusive(&guard);
-        if (enabled && participant(id)>=0) { voiceClicks++; armVoice(id,GetTickCount64()); }
-        ReleaseSRWLockExclusive(&guard);
+// Discord labels a profile opened from any of its voice lists "voice user".
+// Chat, member lists and DMs leave the labels empty or use other ones.
+typedef struct { const char *text; usize len; } Label;
+static int voiceLabel(const u8 *options) {
+    static const char voice[]="voice user";
+    const Label *labels=*(const Label *const *)(options+OPEN_LABELS);
+    usize count=*(const usize *)(options+OPEN_LABELS+8);
+    if (!labels || count>8) return 0;
+    for (usize i=0;i<count;i++) {
+        if (labels[i].len!=sizeof(voice)-1) continue;
+        u32 k=0;
+        while (k<sizeof(voice)-1 && labels[i].text[k]==voice[k]) k++;
+        if (k==sizeof(voice)-1) return 1;
     }
-    LOAD(voiceClickOriginal)(args,entity,window,cx);
+    return 0;
+}
+// Counted even for someone outside this call, so Check audio can tell a missed
+// click from an unknown participant.
+static void noteVoiceClick(usize id) {
+    AcquireSRWLockExclusive(&guard);
+    if (enabled && id) {
+        voiceClicks++;
+        if (participant(id)>=0) armVoice(id,GetTickCount64());
+    }
+    ReleaseSRWLockExclusive(&guard);
+}
+static void onOpenProfile(void *view,const u8 *options,void *window,void *cx) {
+    if (voiceLabel(options)) noteVoiceClick(*(const usize *)(options+OPEN_ID));
+    LOAD(openProfileOriginal)(view,options,window,cx);
+}
+static void onOpenTile(void *view,usize id,usize a,usize b,usize c,usize d,usize e,usize f,usize g,usize h) {
+    noteVoiceClick(id);
+    LOAD(openTileOriginal)(view,id,a,b,c,d,e,f,g,h);
 }
 static void noteVoiceCard(usize id,int open,usize now) {
     if (open && id!=visibleVoiceCard) {
@@ -595,7 +629,8 @@ EXPORT int sunbird_native_init(const Sunbird *api) {
     if (ATTACH(desktop[PROFILE_DROP],onProfileDrop,profileDropOriginal) ||
         ATTACH(desktop[PROFILE_VIEW],onProfile,profileOriginal) ||
         ATTACH(desktop[VOICE_ROW],onRow,rowOriginal) ||
-        ATTACH(desktop[VOICE_CLICK],onVoiceClick,voiceClickOriginal) ||
+        ATTACH(desktop[OPEN_PROFILE],onOpenProfile,openProfileOriginal) ||
+        ATTACH(desktop[OPEN_TILE],onOpenTile,openTileOriginal) ||
         ATTACH(desktop[VOICE_CARD],onVoiceCard,voiceCardOriginal) ||
         install(context,childDiv,(void *)onNameChild,(void **)&childOriginal)) return 4;
     makeCue();

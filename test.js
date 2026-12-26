@@ -57,6 +57,6 @@ function checkImage(file,table,count) {
 const file = args[0] || path.join(process.env.USERPROFILE || ".", "AppData/Local/DiscordPhoenix/app/Discord.exe");
 test("optional Phoenix executable and media DLL signatures", {skip: !args[0] && !fs.existsSync(file) ? "No local Phoenix build" : false}, () => {
   assert(fs.existsSync(file), "Discord executable not found");
-  checkImage(file, "desktop", 13);
+  checkImage(file, "desktop", 14);
   checkImage(path.join(path.dirname(file), "discord_media_core.dll"), "media", 4);
 });

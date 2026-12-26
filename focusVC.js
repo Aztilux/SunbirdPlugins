@@ -2,14 +2,14 @@
 // @version 0.3.9
 // @author Aztilux
 // @platform windows-x86_64
-// @min-discord 2026-12-18
+// @min-discord 2026-12-17
 // @permissions native
 "use strict";
 
 (() => {
   const p = phoenix, ui = p.ui;
   const version = "0.3.9";
-  const sha256 = "c646011a6817dbe48d3ca3467eaae280711a33009130c1bfc38d72a58ccd4e29";
+  const sha256 = "9d69676d28ae5653128c5d4df54d37199940f5adc93301f04140132c830a0d3c";
   let library, closed = false, active = "", problem = "Starting the audio engine.";
   let nativeDenied = false, dismissWarning;
   const options = p.settings.define({

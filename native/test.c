@@ -42,19 +42,36 @@ static void renderCard(u8 *owner,const char *id) {
     *(usize *)(owner+PROFILE_ID)=parse(id,18);
     CHECK(onProfile(session,owner,0,0,session)==session);
 }
-static void fakeClick(const void *const *args,void *entity,void *window,void *cx) {
-    CHECK(args && !entity && !window && !cx);
+static int opened;
+static u8 options[0x120];
+static void fakeOpen(void *view,const u8 *at,void *window,void *cx) {
+    CHECK(view==session && at==options && window==other && cx==card);
+    opened++;
 }
-static void clickVoice(const char *id,u8 button,usize count) {
-    u8 capture[0x38]={0}, event[0x38]={0};
-    *(usize *)(capture+0x28)=parse(id,18);
-    *(usize *)(event+8)=count;
-    event[0x2e]=button;
-    const void *args[2]={capture,event};
-    onVoiceClick(args,0,0,0);
+// Every argument, including the stack ones, must reach Discord unchanged.
+static void fakeTile(void *view,usize id,usize a,usize b,usize c,usize d,usize e,usize f,usize g,usize h) {
+    CHECK(view==session && id && a==1 && b==2 && c==3 && d==4 && e==5 && f==6 && g==7 && h==8);
+    opened++;
+}
+static void openFrom(const char *id,const Label *labels,usize count) {
+    int before=opened;
+    *(const Label **)(options+OPEN_LABELS)=labels;
+    *(usize *)(options+OPEN_LABELS+8)=count;
+    *(usize *)(options+OPEN_ID)=parse(id,18);
+    onOpenProfile(session,options,other,card);
+    CHECK(opened==before+1);
+}
+static void clickVoice(const char *id) {
+    static const Label labels[]={{"member",6},{"voice user",10}};
+    openFrom(id,labels,2);
+}
+static void clickTile(const char *id) {
+    int before=opened;
+    onOpenTile(session,parse(id,18),1,2,3,4,5,6,7,8);
+    CHECK(opened==before+1);
 }
 static void openCard(const char *id) {
-    clickVoice(id,0,1);
+    clickVoice(id);
     renderCard(card,id);
     run("?");
 }
@@ -178,7 +195,7 @@ void mainCRTStartup(void) {
     connectOriginal=join; volumeOriginal=volume; disconnectOriginal=leave;
     dropOriginal=drop; profileOriginal=profile;
     profileDropOriginal=closeProfile;
-    voiceClickOriginal=fakeClick;
+    openProfileOriginal=fakeOpen; openTileOriginal=fakeTile;
     redraw=fakeRedraw;
     onConnect(session,a,18,345,0,0,1,80);
     onConnect(session,b,18,345,0,0,1,110);
@@ -187,11 +204,20 @@ void mainCRTStartup(void) {
     CHECK(!marker && answer[0]==',' && answer[3]=='3');
     // The very same user can be opened in DMs/guild members without a focus.
     renderCard(other,a); run("?"); CHECK(!marker);
-    clickVoice(a,2,1); renderCard(other,a); run("?"); CHECK(!marker);
-    clickVoice(a,0,2); renderCard(other,a); run("?"); CHECK(!marker);
+    // Chat and member lists: no labels (Rust's dangling empty slice) or others.
+    static const Label others[]={{"quest user",10},{"voice",5}};
+    usize clicks=voiceClicks;
+    openFrom(a,(const Label *)8,0); openFrom(a,others,2);
+    CHECK(voiceClicks==clicks && !armedUser);
+    renderCard(other,a); run("?"); CHECK(!marker);
+    // Someone in a voice channel this client has not joined.
+    clickVoice("444444444444444444"); CHECK(voiceClicks==clicks+1 && !armedUser);
+    // People in the call view are opened by their own wrapper.
+    clickTile(a); CHECK(voiceClicks==clicks+2 && armedUser==parse(a,18));
+    armVoice(0,0);
     armVoice(parse(a,18),GetTickCount64()-ARM_MS-1); renderCard(other,a); run("?"); CHECK(!marker);
     // The marker and redraw must happen in the profile hook, not on poll.
-    clickVoice(a,0,1);
+    clickVoice(a);
     renderCard(card,a);
     CHECK(marker==parse(a,18) && redraws==1 && selected<0);
     CHECK(equal(output[2],110));
@@ -217,13 +243,13 @@ void mainCRTStartup(void) {
     openCard(a);
     CHECK(marker==parse(a,18) && equal(output[2],10));
     // The old view can be released after the new one has opened.
-    clickVoice(b,0,1); renderCard(other,b);
+    clickVoice(b); renderCard(other,b);
     CHECK(marker==parse(b,18) && activeId()==parse(a,18));
     onProfileDrop(card);
     CHECK(marker==parse(b,18));
     run("?");
     CHECK(marker==parse(b,18) && equal(output[1],16));
-    clickVoice(b,0,1); renderCard(card,b);
+    clickVoice(b); renderCard(card,b);
     run("?");
     onProfileDrop(other);
     run("?");
