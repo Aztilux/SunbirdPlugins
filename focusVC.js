@@ -9,7 +9,7 @@
 (() => {
   const p = phoenix, ui = p.ui;
   const version = "0.3.9";
-  const sha256 = "9d69676d28ae5653128c5d4df54d37199940f5adc93301f04140132c830a0d3c";
+  const sha256 = "009443350a2013b4e65125309b071db33ae9ebb14e04a9df0174981d7d7545e8";
   let library, closed = false, active = "", problem = "Starting the audio engine.";
   let nativeDenied = false, dismissWarning;
   const options = p.settings.define({

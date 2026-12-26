@@ -101,6 +101,53 @@ static void fakePush(void *dest,void *child) {
     CHECK(((Element *)child)->fields[0]==123);
     pushes++;
 }
+// The newer list: its own icon helper, then the row's child function.
+static int listIcons,listChildren;
+static void *fakeListIcon(const char *name,usize len,usize id,u32 icon,u32 color,const void *tooltip) {
+    const char *text=tooltip;
+    CHECK(name==listIconName && len==15 && id==drawingId && icon==2 && color==0x36d981ff);
+    CHECK(text[0]==7 && text[1]=='F' && text[7]=='d' && !text[8]);
+    listIcons++;
+    return rowStyle;
+}
+static void *fakeChildNode(void *parent,void *child) {
+    CHECK(parent==svgStyle && child==rowStyle);
+    listChildren++;
+    return parent;
+}
+static void *fakeListRow(const u8 *person,void *theme,float scale,void *a,void *b) {
+    CHECK(theme==rowStyle && equal(scale,1.5f) && a==svgStyle && b==(void *)person);
+    if (drawingId) {
+        CHECK(drawingId==*(const usize *)(person+LIST_ID) && drawingThread==GetCurrentThreadId());
+        CHECK(addListIcon(svgStyle,drawingId)==svgStyle);
+    }
+    return a;
+}
+static void testList(void) {
+    static struct { Icon icons[3]; char text[40]; } data={{{0,2,{0}},{0,10,{0}},{0,10,{0}}},"HdHeadphoneXHeadphones"};
+    const u8 *base=(const u8 *)&data;
+    data.icons[0].name=data.text; data.icons[1].name=data.text+2; data.icons[2].name=data.text+12;
+    CHECK(findIcon(data.icons,3,base,sizeof(data))==2);
+    CHECK(!findIcon(data.icons,2,base,sizeof(data)));
+    CHECK(!findIcon(data.icons,99,base,sizeof(data)) && !findIcon(data.icons-1,3,base,sizeof(data)));
+    data.icons[2].name=(const char *)1;
+    CHECK(!findIcon(data.icons,3,base,sizeof(data)));
+    static u8 person[0x118];
+    listRowOriginal=fakeListRow; childNodeOriginal=fakeChildNode; listIcon=fakeListIcon;
+    listIconName="voice-user-icon"; headphonesIcon=2;
+    *(usize *)(person+LIST_ID)=123;
+    // Only the focused person's row is decorated.
+    marker=0; onListRow(person,rowStyle,1.5f,svgStyle,person); CHECK(!listIcons);
+    marker=124; onListRow(person,rowStyle,1.5f,svgStyle,person); CHECK(!listIcons);
+    marker=123; CHECK(onListRow(person,rowStyle,1.5f,svgStyle,person)==svgStyle);
+    CHECK(listIcons==1 && listChildren==1 && !drawingId && !drawingThread);
+    // Any other caller of the shared child function is left alone.
+    drawingId=123; drawingThread=GetCurrentThreadId();
+    onChildNode(svgStyle,rowStyle); CHECK(listIcons==1 && listChildren==2);
+    // Without the icon the row is still drawn.
+    headphonesIcon=0; CHECK(addListIcon(svgStyle,123)==svgStyle && listChildren==2);
+    drawingId=marker=0; drawingThread=0;
+}
 // A small mapped image with one executable section.
 static u8 image[0x1200];
 static void testLocator(void) {
@@ -308,6 +355,7 @@ void mainCRTStartup(void) {
     pushAny=fakePush;
     u8 parent[136]={0};
     decorateName(parent);
+    testList();
     CHECK(pushes==1 && rowStyle[633]==4 && *(usize *)(rowStyle+440)==remLength(4));
     makeCue();
     CHECK(sizeof(cue)==44+SAMPLES*2 && !cue.sample[0] && cue.sample[140] && !cue.sample[SAMPLES-1]);

@@ -38,7 +38,7 @@ static void (*redraw)(usize);
 typedef struct { const char *code; u8 *at; } Site;
 typedef struct { u8 byte[256], fixed[256]; u32 len, anchor, found; } Signature;
 #define COUNT(xs) (sizeof(xs)/sizeof((xs)[0]))
-#define SITES 16
+#define SITES 24
 static u32 word(const u8 *p) {
     return p[0] | (u32)p[1]<<8 | (u32)p[2]<<16 | (u32)p[3]<<24;
 }
@@ -106,7 +106,8 @@ static u8 *callee(u8 *at) {
     return *at==0xe8 ? at+5+(int)word(at+1) : 0;
 }
 enum { PROFILE_VIEW, PROFILE_DROP, ROW_CALLER, VOICE_ROW, NAME_LEAF, OPEN_PROFILE, OPEN_TILE, VOICE_CARD,
-    CARD_CALLER, SVG_NEW, SVG_PATH, SVG_INTO_ANY, DIV_STYLE, PUSH_ANY };
+    CARD_CALLER, SVG_NEW, SVG_PATH, SVG_INTO_ANY, DIV_STYLE, PUSH_ANY,
+    LIST_ROW, LIST_NAME, LIST_ICON, ICON_PATH };
 static Site desktop[]={
     // Profile identity: reads the user id at PROFILE_ID.
     [PROFILE_VIEW]={"55 41 57 41 56 41 55 41 54 56 57 >53 b8 48 1a 00 00 e8 ? ? ? ? 48 29 c4 48 8d ac 24 80 00 00 "
@@ -180,7 +181,34 @@ static Site desktop[]={
     [PUSH_ANY]={"55 41 56 56 57 53 48 81 ec 90 00 00 00 48 8d ac 24 80 00 00 00 48 c7 45 08 fe ff ff ff 48 89 "
      "d7 48 89 ce 0f 10 02 0f 10 4a 10 0f 29 45 e0 0f 29 4d f0 48 >8b 5d e0 31 c9 48 85 db 0f 95 "
      "c1 48 8b 46 40 ba 02 00 00 00 48 83 f8 03 72 07 48 89 c2",0},
+    // Voice row of the newer channel list (mana_list), built from nodes instead
+    // of Divs. Reads the user id at LIST_ID.
+    [LIST_ROW]={"55 41 57 41 56 41 55 41 54 56 57 53 48 81 ec 88 05 00 00 48 8d ac 24 80 00 00 00 0f 29 bd f0 "
+     "04 00 00 0f 29 b5 e0 04 00 00 48 c7 85 d8 04 00 00 fe ff ff ff 0f 28 f2 48 89 cb 48 8b >89 "
+     "e0 00 00 00 48 89 8d 80 04 00 00 4c 8b b3 d8 00 00 00 4c 89 b5 38 04 00 00 8a 83 88 00 00 00 "
+     "88 85 ab 04 00 00 44 8a 83 0f 01 00 00 44 88 85 af 04 00 00 c6 85 00 04 00 00 18 48 8d 05 ? "
+     "? ? ? 48 89 85 08 04 00 00 48 c7 85 10 04 00 00 06 00 00 00 48 89 8d 60 04 00 00 48 89 8d f8 "
+     "03 00 00 c6 85 f0 03 00 00 05 48 8b 02 48 89 95 40 04 00 00 4c 8b 62 08 48 83 f8 02 48 89 85 "
+     "68 04 00 00 44 88",0},
+    // Where that row appends the whole name, plain or styled.
+    [LIST_NAME]={"90 48 8b >95 e0 03 00 00 31 c9 88 8d d7 04 00 00 88 8d d6 04 00 00 88 8d d5 04 00 00 88 8d "
+     "d4 04 00 00 40 88 bd d3 04 00 00 40 88 bd d2 04 00 00 48 89 c1 e8 ? ? ? ? 90 48 8b 95 58 04 "
+     "00 00",0},
+    // Builds one of that row's status icons: (name, user id, icon, color, tooltip).
+    [LIST_ICON]={"55 41 56 56 57 53 48 81 ec 80 00 00 00 48 8d ac 24 80 00 00 00 48 c7 45 f8 fe ff ff ff >66 "
+     "44 89 ce 4c 89 c7 48 89 d3 49 89 ce c6 45 f7 01 e8 ? ? ? ? 90 c6 45 f7 01 48 89 c1 4c 89 f2 "
+     "49 89 d8 49 89 f9 e8 ? ? ? ? 90 c6 45 f7 01 48 89 c1 e8 ? ? ? ? 90 c6 45 f7 01 48 89 c1 e8 ? "
+     "? ? ? 90 c6 45 f7 01 48 8d 15 ? ? ? ? 41 b8 0f 00 00 00 48 89 c1 e8 ? ? ? ? 90 48 89 c7 48 "
+     "89 45 c8 48 8b 55 58 80 3a 19 0f 84 ? ?",0},
+    // Icon number to SVG path, then the lookup by name that knows their count.
+    [ICON_PATH]={"0f b7 c1 48 8d 04 80 >c1 e0 04 48 8d 0d ? ? ? ? 48 8b 4c 08 10 48 8b 41 18 48 8b 51 20 c3 41 "
+     "57 41 56 41 55 41 54 56 57 55 53 48 83 ec 28 48 89 d3 48 89 ce 4c 8d 05 ? ? ? ? 41 b9 04 00 "
+     "00 00 e8 ? ? ? ? 48 8d 7b fc 84 c0 48 0f 44 fb 41 bf ? ? ? ?",0},
 };
+// Appends a child to a node, called at LIST_NAME.
+static const char childNodeCode[]=
+    "55 56 48 81 ec 88 00 00 00 48 8d ac 24 80 00 00 00 48 c7 45 00 fe ff ff ff 48 89 d6 48 8d 45 "
+    "f0 48 89 08 48 8d 4d d0 48 89 41 f8 c7 01 00 00 00 00 48 89 51 08 c6 45 ff 01 48 89 c1 e8";
 // Div::child, called at NAME_LEAF. It appends through PUSH_ANY at parent+64.
 static const char childCode[]=
     "55 56 48 83 ec 78 48 8d 6c 24 70 48 c7 45 00 fe ff ff ff 48 89 55 f8 48 89 ce 48 8d 4d b0 4c "
@@ -208,7 +236,7 @@ static Site media[]={
      "83 7d d0 01 0f 84 ? ? ? ? 4c 8b b5 c8 00 00 00",0},
 };
 // Layout fixed by the signatures above.
-enum { PROFILE_ID=0x2660, OPEN_LABELS=0x108, OPEN_ID=0x118, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
+enum { PROFILE_ID=0x2660, OPEN_LABELS=0x108, OPEN_ID=0x118, LIST_ID=0xe0, SVG_SIZE=0x5a8, SVG_STYLE=0x448 };
 
 // The in-process media interface accepts a borrowed decimal user id. The
 // original setter copies it onto its queue. Only the live connection holding
@@ -550,6 +578,58 @@ static void *onRow(void *out,usize id,usize a,usize b,void *name,u8 d,u8 e,u32 f
     return result;
 }
 
+// The newer list already has a helper for its muted and deafened icons. Let it
+// build the headphones too, so Discord owns every value in the node.
+typedef struct { const char *name; usize len; u8 rest[0x40]; } Icon;
+typedef void *(*ListRow)(const u8 *,void *,float,void *,void *);
+typedef void *(*ChildNode)(void *,void *);
+typedef void *(*ListIcon)(const char *,usize,usize,u32,u32,const void *);
+static ListRow listRowOriginal;
+static ChildNode childNodeOriginal;
+static ListIcon listIcon;
+static void *childNode,*listNameReturn;
+static const char *listIconName;
+static u32 headphonesIcon;
+// Icon numbers change whenever Discord adds one, so look it up by name.
+static u32 findIcon(const Icon *icons,u32 count,const u8 *base,usize size) {
+    static const char name[]="Headphones";
+    usize at=(usize)((const u8 *)icons-base);
+    if (at>size || count>0xffff || count*sizeof(Icon)>size-at) return 0;
+    for (u32 i=0;i<count;i++) {
+        if (icons[i].len!=sizeof(name)-1) continue;
+        usize text=(usize)icons[i].name-(usize)base;
+        if (text>size-sizeof(name)) continue;
+        u32 k=0;
+        while (k<sizeof(name)-1 && icons[i].name[k]==name[k]) k++;
+        if (k==sizeof(name)-1) return i;
+    }
+    return 0;
+}
+static void *addListIcon(void *row,usize id) {
+    // A short string stored in place: its length, then the text.
+    static const __declspec(align(8)) char tooltip[24]="\x07""Focused";
+    if (!headphonesIcon) return row;
+    // The same green as above, as RRGGBBAA.
+    return LOAD(childNodeOriginal)(row,listIcon(listIconName,15,id,headphonesIcon,0x36d981ff,tooltip));
+}
+static void *onChildNode(void *parent,void *child) {
+    if (__builtin_return_address(0)==listNameReturn && LOAD(drawingThread)==GetCurrentThreadId() &&
+        LOAD(drawingId) && LOAD(marker)==LOAD(drawingId)) parent=addListIcon(parent,LOAD(drawingId));
+    return LOAD(childNodeOriginal)(parent,child);
+}
+static void *onListRow(const u8 *person,void *theme,float scale,void *a,void *b) {
+    usize id=*(const usize *)(person+LIST_ID);
+    if (!id || LOAD(marker)!=id) return LOAD(listRowOriginal)(person,theme,scale,a,b);
+    u32 oldThread=LOAD(drawingThread);
+    usize oldId=LOAD(drawingId);
+    STORE(drawingId,id);
+    STORE(drawingThread,GetCurrentThreadId());
+    void *result=LOAD(listRowOriginal)(person,theme,scale,a,b);
+    STORE(drawingThread,oldThread);
+    STORE(drawingId,oldId);
+    return result;
+}
+
 // Reuse the existing notification samples in opposite order on exit.
 // Keep both buffers alive for independent asynchronous playback.
 #define SAMPLES 2880
@@ -618,6 +698,16 @@ static int bindInterface(u8 *base) {
     svgIntoAny=(MoveNode)(desktop[SVG_INTO_ANY].at+0x40);
     divStyle=(StyleOf)desktop[DIV_STYLE].at;
     pushAny=(PushChild)desktop[PUSH_ANY].at;
+    u8 *list=desktop[LIST_ROW].at, *name=desktop[LIST_NAME].at;
+    if (name<list || name>list+0x4000) return 0;
+    childNode=callee(name+0x33);
+    if (!isCode(childNode,childNodeCode)) return 0;
+    listNameReturn=name+0x38;
+    u8 *icon=desktop[LIST_ICON].at, *path=desktop[ICON_PATH].at;
+    listIcon=(ListIcon)icon;
+    listIconName=(const char *)(icon+0x6f+(int)word(icon+0x6b));
+    headphonesIcon=findIcon((const Icon *)(path+0x11+(int)word(path+0xd)),word(path+0x53),
+        base,word(base+word(base+60)+80));
     return 1;
 }
 EXPORT int sunbird_native_init(const Sunbird *api) {
@@ -632,7 +722,9 @@ EXPORT int sunbird_native_init(const Sunbird *api) {
         ATTACH(desktop[OPEN_PROFILE],onOpenProfile,openProfileOriginal) ||
         ATTACH(desktop[OPEN_TILE],onOpenTile,openTileOriginal) ||
         ATTACH(desktop[VOICE_CARD],onVoiceCard,voiceCardOriginal) ||
-        install(context,childDiv,(void *)onNameChild,(void **)&childOriginal)) return 4;
+        install(context,childDiv,(void *)onNameChild,(void **)&childOriginal) ||
+        ATTACH(desktop[LIST_ROW],onListRow,listRowOriginal) ||
+        install(context,childNode,(void *)onChildNode,(void **)&childNodeOriginal)) return 4;
     makeCue();
     status=bindMedia();
     if (status>1) return status;
