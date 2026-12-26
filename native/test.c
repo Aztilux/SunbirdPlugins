@@ -7,12 +7,12 @@ static int calls;
 static char answer[96];
 static const char a[]="111111111111111111",b[]="222222222222222222",c[]="333333333333333333";
 static char session[2];
-static u8 card[0x2800], other[0x2800], old[0x2800];
+static u8 card[0x2800], other[0x2800];
 static int closed;
 static int redraws;
 static void fakeRedraw(usize ctx) { CHECK(ctx==context); redraws++; }
 static void closeProfile(void *owner) {
-    CHECK(owner==card || owner==other || owner==old);
+    CHECK(owner==card || owner==other);
     closed++;
 }
 static int equal(float x,float y) { return x-y<0.0001f && y-x<0.0001f; }
@@ -35,7 +35,7 @@ static void join(void *conn,const char *id,usize len,u32 audio,const u32 *video,
 static void leave(void *conn,const char *id,usize len) { (void)conn; (void)id; (void)len; }
 static void drop(void *conn) { (void)conn; }
 static void *profile(void *out,const u8 *owner,void *x,void *y,void *z) {
-    CHECK((owner==card || owner==other || owner==old) && x==0 && y==0 && z==session);
+    CHECK((owner==card || owner==other) && x==0 && y==0 && z==session);
     return out;
 }
 static void renderCard(u8 *owner,const char *id) {
@@ -243,35 +243,6 @@ static void testVolumeBounds(void) {
     sunbird_native_unload();
     CHECK(!enabled && !marker && participant(parse(a,18))<0);
 }
-// Close a profile that has been open for longer than the handover.
-static void closeProfileView(u8 *owner) { focusSince=0; onProfileDrop(owner); }
-// Discord replaces the view right after a click: the focus must survive.
-static void testHandover(void) {
-    u8 *first=card, *second=other;
-    usize id=parse(a,18);
-    renderCard(old,a);                        // Already open, e.g. in a DM
-    openCard(a); closeProfileView(card); run("?"); CHECK(!marker);
-    // New view first, then the old one goes.
-    clickVoice(a); renderCard(first,a); run("?"); CHECK(marker==id);
-    renderCard(second,a); renderCard(first,a);
-    onProfileDrop(first); run("?"); CHECK(marker==id && !endAt && activeId()==id);
-    closeProfileView(second); run("?"); CHECK(!marker && !activeId());
-    // Old view first: volumes stay lowered while waiting for the new one.
-    clickVoice(a); renderCard(first,a); run("?");
-    onProfileDrop(first); run("?"); CHECK(marker==id && endAt && activeId()==id);
-    renderCard(second,a); run("?"); CHECK(marker==id && !endAt);
-    // Nothing takes over: an old view of the same person does not count.
-    onProfileDrop(second); renderCard(old,a); CHECK(endAt);
-    endAt=1; run("?"); CHECK(!marker && !activeId());
-    // Once settled, a later profile of that person does not extend the focus.
-    clickVoice(a); renderCard(first,a); run("?"); focusSince=0;
-    renderCard(second,a); onProfileDrop(first); run("?"); CHECK(!marker);
-    // Neither does somebody else's profile.
-    onProfileDrop(second); clickVoice(a); renderCard(first,a); renderCard(second,b);
-    onProfileDrop(first); CHECK(endAt);
-    endAt=1; run("?"); CHECK(!marker);
-    onProfileDrop(second); onProfileDrop(old);
-}
 void mainCRTStartup(void) {
     testLocator();
     testVoiceArm();
@@ -305,15 +276,14 @@ void mainCRTStartup(void) {
     clickTile(a); CHECK(voiceClicks==clicks+2 && armedUser==parse(a,18));
     armVoice(0,0);
     armVoice(parse(a,18),GetTickCount64()-ARM_MS-1); renderCard(other,a); run("?"); CHECK(!marker);
-    // Nothing visible may change while Discord is still opening the profile.
+    // The profile is rendering here, so the icon and redraw wait for the poll.
     clickVoice(a);
     renderCard(card,a);
     CHECK(marker==parse(a,18) && !shown && !redraws && selected<0);
     CHECK(equal(output[2],110));
     run("?");
     CHECK(answer[0]=='1' && equal(output[1],80) && equal(output[2],22) && equal(output[4],77));
-    CHECK(!shown && !redraws && showAt);
-    showAt=1; run("?"); CHECK(shown==marker && redraws==1 && !showAt);
+    CHECK(shown==marker && redraws==1);
     run("?"); CHECK(redraws==1);
     int prev=calls;
     openCard(a); openCard(a);
@@ -323,14 +293,14 @@ void mainCRTStartup(void) {
     onVolume(session,b,18,50);
     CHECK(equal(output[2],10));
     // Closing restores the latest individual levels, even on a reused view.
-    closeProfileView(card);
+    onProfileDrop(card);
     CHECK(!marker && shown==parse(a,18) && redraws==1 && selected>=0);
     run("?");
     CHECK(!marker && answer[0]==',' && equal(output[2],50) && equal(output[3],60) && closeCount==1);
-    CHECK(redraws==1); showAt=1; run("?"); CHECK(!shown && redraws==2);
+    CHECK(!shown && redraws==2);
     prev=calls;
     renderCard(card,a);
-    closeProfileView(card);
+    onProfileDrop(card);
     run("?");
     CHECK(!marker && calls==prev);
     openCard(a);
@@ -338,16 +308,16 @@ void mainCRTStartup(void) {
     // The old view can be released after the new one has opened.
     clickVoice(b); renderCard(other,b);
     CHECK(marker==parse(b,18) && activeId()==parse(a,18));
-    closeProfileView(card);
+    onProfileDrop(card);
     CHECK(marker==parse(b,18));
     run("?");
     CHECK(marker==parse(b,18) && equal(output[1],16));
     clickVoice(b); renderCard(card,b);
     run("?");
-    closeProfileView(other);
+    onProfileDrop(other);
     run("?");
     CHECK(marker==parse(b,18));
-    closeProfileView(card);
+    onProfileDrop(card);
     run("?");
     CHECK(!marker && closed==5 && equal(output[1],80));
     openCard(b);
@@ -356,12 +326,12 @@ void mainCRTStartup(void) {
     CHECK(!output[1] && !output[3]);
     run("30");
     CHECK(equal(output[1],24) && equal(output[3],18));
-    showAt=1; run("?"); CHECK(shown==parse(b,18));
+    run("?"); CHECK(shown==parse(b,18));
     int seen=redraws;
-    run("-"); CHECK(!shown && !showAt && redraws==seen+1);
+    run("-"); CHECK(!shown && redraws==seen+1);
     renderCard(card,b); run("?");
     CHECK(!marker && equal(output[1],80) && equal(output[2],50) && equal(output[3],60));
-    closeProfileView(card);
+    onProfileDrop(card);
     openCard(b);
     CHECK(marker==parse(b,18));
     openCard(a);
@@ -382,23 +352,22 @@ void mainCRTStartup(void) {
     onVolume(session,b,18,110);
     openCard(a);
     CHECK(equal(output[2],22));
-    closeProfileView(card); run("?");
-    testHandover();
+    onProfileDrop(card); run("?");
     // The alternate voice-specific popover is armed only on a new opening.
     noteVoiceCard(parse(b,18),1,GetTickCount64());
     renderCard(other,b); run("?"); CHECK(marker==parse(b,18));
-    closeProfileView(other); run("?"); CHECK(!marker);
+    onProfileDrop(other); run("?"); CHECK(!marker);
     noteVoiceCard(parse(b,18),1,GetTickCount64());
     renderCard(card,b); run("?"); CHECK(!marker);
-    closeProfileView(card);
+    onProfileDrop(card);
     noteVoiceCard(parse(b,18),0,GetTickCount64());
     noteVoiceCard(parse(b,18),1,GetTickCount64());
     renderCard(card,b); run("?"); CHECK(marker==parse(b,18));
-    // Unloading cannot wait: nothing would clear the icon later.
-    showAt=1; run("?"); CHECK(shown);
+    // Nothing would clear the icon after unloading.
+    CHECK(shown);
     int drawn=redraws;
     sunbird_native_unload();
-    CHECK(!shown && !showAt && redraws==drawn+1);
+    CHECK(!shown && redraws==drawn+1);
     CHECK(!enabled && !marker && equal(output[2],110) && equal(output[1],80));
     testVolumeBounds();
     svgNew=fakeNew;

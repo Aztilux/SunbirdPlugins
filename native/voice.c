@@ -271,10 +271,10 @@ static Voice voices[LIMIT];
 static int selected = -1, enabled;
 static u32 percent = 20;
 static void *guard;
-static usize marker, shown, showAt, lastProfile, lastOwner, profileCount, closeCount, voiceClicks, voiceCards;
+static usize marker, shown, lastProfile, lastOwner, profileCount, closeCount, voiceClicks, voiceCards;
 // Only retain the identity of the profile. It may have been destroyed by
 // the time the plugin thread consumes the latest open/close transition.
-static usize requested;
+static usize focusOwner, requested;
 // A profile is shared by DMs, guild members and voice. Only accept a fresh
 // voice-row gesture or a newly opened, voice-specific card for that user.
 static usize armedUser, armedUntil, visibleVoiceCard;
@@ -290,44 +290,11 @@ static int takeVoice(usize id,usize now) {
     return 1;
 }
 static int changed;
-// Discord can replace a profile's view just after opening it, before or after
-// dropping the first one. During that time a new view of the same person takes
-// over the focus instead of ending it. Views that were already open never do.
-// A row that changes, or a full redraw, in the middle of the click makes Discord
-// close the profile it is opening. Volumes change at once, the icon waits.
-#define SETTLE_MS 500ULL
-#define HANDOVER_MS 3000ULL
-#define GRACE_MS 300ULL
-#define VIEWS 16
-typedef struct { usize owner; int focus; } View;
-static View views[VIEWS];
-static usize focusSince, endAt;
-static View *viewOf(usize owner) {
-    for (int i=0;i<VIEWS;i++) if (views[i].owner==owner) return &views[i];
-    return 0;
-}
-static View *addView(usize owner) {
-    View *v=viewOf(owner);
-    for (int i=0;!v && i<VIEWS;i++) if (!views[i].owner) v=&views[i];
-    for (int i=0;!v && i<VIEWS;i++) if (!views[i].focus) v=&views[i];
-    if (v && v->owner!=owner) { v->owner=owner; v->focus=0; }
-    return v;
-}
-static int focusViews(void) {
-    int n=0;
-    for (int i=0;i<VIEWS;i++) n+=views[i].owner && views[i].focus;
-    return n;
-}
 static void requestFocus(usize owner,usize id) {
-    for (int i=0;i<VIEWS;i++) views[i].focus=0;
-    View *v=id ? addView(owner) : 0;
-    if (v) v->focus=1;
-    focusSince=GetTickCount64();
-    endAt=0;
+    focusOwner=owner;
     requested=id;
     changed=1;
     STORE(marker,id);
-    showAt=focusSince+SETTLE_MS;
 }
 static void redrawShown(usize before) {
     if (before!=LOAD(shown) && redraw) redraw(context);
@@ -503,15 +470,10 @@ static void onProfileDrop(void *owner) {
     AcquireSRWLockExclusive(&guard);
     if (enabled) {
         if (lastOwner==(usize)owner) lastOwner=lastProfile=0;
-        View *v=viewOf((usize)owner);
-        int focused=v && v->focus;
-        if (v) v->owner=0, v->focus=0;
-        if (focused && !focusViews()) {
-            usize now=GetTickCount64();
+        if (focusOwner==(usize)owner) {
             closeCount++;
             if (armedUser==requested) armVoice(0,0);
-            if (now-focusSince<HANDOVER_MS) endAt=now+GRACE_MS;
-            else requestFocus(0,0);
+            requestFocus(0,0);
         }
     }
     ReleaseSRWLockExclusive(&guard);
@@ -527,17 +489,9 @@ static void *onProfile(void *out,const u8 *owner,void *a,void *b,void *c) {
             lastOwner=(usize)owner;
             profileCount++;
         }
-        usize now=GetTickCount64();
-        int fromVoice=takeVoice(id,now), known=viewOf((usize)owner)!=0;
-        View *v=addView((usize)owner);
+        int fromVoice=takeVoice(id,GetTickCount64());
         if (fresh && fromVoice && participant(id)>=0) requestFocus((usize)owner,id);
-        else if (v && v->focus && requested!=id) {
-            v->focus=0;
-            if (!focusViews()) requestFocus(0,0);
-        } else if (v && !known && requested==id && now-focusSince<HANDOVER_MS) {
-            v->focus=1;
-            endAt=0;
-        }
+        else if (fresh && focusOwner==(usize)owner && requested!=id) requestFocus(0,0);
     }
     ReleaseSRWLockExclusive(&guard);
     void *result=LOAD(profileOriginal)(out,owner,a,b,c);
@@ -804,10 +758,8 @@ static void reset(void) {
     choose(-1,20);
     STORE(marker,0);
     STORE(shown,0);
-    showAt=0;
     for (int i=0;i<LIMIT;i++) voices[i].connection=0;
-    requested=focusSince=endAt=lastProfile=lastOwner=profileCount=closeCount=voiceClicks=voiceCards=0;
-    for (int i=0;i<VIEWS;i++) views[i].owner=0, views[i].focus=0;
+    requested=focusOwner=lastProfile=lastOwner=profileCount=closeCount=voiceClicks=voiceCards=0;
     armVoice(0,0);
     visibleVoiceCard=0;
     changed=0;
@@ -839,15 +791,14 @@ EXPORT void focus(const char *arg,usize n,Reply reply,void *slot) {
         if (*arg=='-') {
             requestFocus(0,0); armVoice(0,0); changed=0; choose(-1,percent);
             // The caller may stop polling after this, so do not leave the icon.
-            showAt=0; STORE(shown,0);
+            STORE(shown,0);
         }
         else if (*arg=='!') reset();
         else if (*arg=='s') sound=selected>=0 && requested==activeId();
         else if (*arg=='e') sound=selected<0;
         else if (*arg=='?') {
-            usize now=GetTickCount64();
-            if (endAt && now>=endAt) requestFocus(0,0);
-            if (showAt && now>=showAt) { showAt=0; STORE(shown,marker); }
+            // Never while GPUI is rendering: the poll shows or hides the icon.
+            STORE(shown,marker);
             if (changed) {
                 int target=requested ? participant(requested) : -1;
                 changed=0;
