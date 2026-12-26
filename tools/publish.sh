@@ -5,7 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-for plugin in $(node tools/plugin.js --list | jq -r '.[]'); do
+plugins=$(node tools/plugin.js --list | jq -er '.[]')
+for plugin in $plugins; do
   script="$plugin/$plugin.js" dll="$plugin/native/$plugin.dll" dist="dist/$plugin"
   node tools/verify-release.js "$plugin" "$dist" "$script" "$dll"
   version=$(jq -er --arg name "$plugin" '.[] | select(.name == $name) | .version' "$dist/external.json")
