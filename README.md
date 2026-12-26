@@ -32,10 +32,10 @@ You need [Sunbird](https://sunbird.tools/) installed first. Pick one of these me
 In Discord, open **Settings → Sunbird**, add a plugin repository and enter:
 
 ```text
-Aztilux/FocusVC
+Aztilux/SunbirdPlugins
 ```
 
-Sunbird reads the latest release's `external.json`, verifies the plugin download and offers updates as new versions are published.
+Select **focusVC** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins). It offers both plugins and checks for new releases hourly.
 
 **B. Install from a URL.**
 

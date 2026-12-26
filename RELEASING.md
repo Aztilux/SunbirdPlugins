@@ -13,7 +13,7 @@ Wait for **Build and release focusVC** to finish before installing the new versi
 https://raw.githubusercontent.com/Aztilux/FocusVC/main/focusVC.js
 ```
 
-For automatic updates, use the Sunbird repository `Aztilux/FocusVC`. Sunbird reads `external.json` from the latest published release.
+For automatic updates, add `Aztilux/SunbirdPlugins` in Sunbird. The shared catalog checks this project's latest release hourly. Keep publishing `external.json` with each release.
 
 ## Version numbers
 
