@@ -18,10 +18,10 @@ A [Sunbird](https://sunbird.tools/) plugin that helps you hear one person clearl
 
 | Platform | Supported |
 | --- | --- |
-| Windows x64 | Discord Phoenix **2.0.101652**, with Sunbird |
+| Windows x64 | Discord Phoenix, with Sunbird |
 | macOS, Linux, mobile | Not supported |
 
-focusVC uses native hooks tied to this Phoenix build. A Discord update may make it incompatible until the plugin is updated.
+focusVC checks native functions before enabling hooks. A Phoenix update can change those functions even when the version number is the only visible change.
 
 ## Install
 
@@ -32,10 +32,10 @@ You need [Sunbird](https://sunbird.tools/) installed first. Pick one of these me
 In Discord, open **Settings → Sunbird**, add a plugin repository and enter:
 
 ```text
-Aztilux/SunbirdPlugins
+https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json
 ```
 
-Select **focusVC** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins). It offers both plugins and checks for new releases hourly.
+Select **focusVC** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins).
 
 **B. Install from a URL.**
 
@@ -72,7 +72,7 @@ If installing from the root URL immediately after a new version is pushed, wait 
 
 - **Native code required:** review and approve focusVC's native code permission in Sunbird if you trust the plugin.
 - **No change in volume:** use **Check audio** while in a call. If the engine is waiting or existing participants were not detected, rejoin with focusVC enabled.
-- **Unsupported version:** check that you are using the Phoenix build listed above. Do not disable the compatibility checks.
+- **Unsupported layout** — A required native function or data structure has changed. Check for a plugin update.
 
 If the problem persists, [open an issue](https://github.com/Aztilux/FocusVC/issues) with your Sunbird and Phoenix versions, the circumstances of the bug and the **Check audio** output. Do not include your token or other private information.
 

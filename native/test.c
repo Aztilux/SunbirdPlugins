@@ -85,24 +85,27 @@ static void fakePush(void *dest,void *child) {
     pushes++;
 }
 // A small mapped-image fixture: independently known FNV-1a of "hello".
-// Verify the guard rejects incompatible builds before hooks are installed.
 static void testSignatureGuard(void) {
     u8 image[256]={0};
     Site site={160,5,0x4f9f2cabu};
-    CHECK(!matches(0,123,256,&site,1));
-    CHECK(!matches(image,123,256,&site,1));
+    CHECK(!matches(0,200,&site,1));
+    CHECK(!matches(image,200,&site,1));
     image[0]='M'; image[1]='Z'; image[60]=64;
-    image[64]='P'; image[65]='E'; image[72]=123;
-    image[145]=1; // SizeOfImage = 256, little-endian.
+    image[64]='P'; image[65]='E';
+    image[68]=0x64; image[69]=0x86;
+    image[88]=11; image[89]=2;
+    image[145]=1;
     for (usize i=0;i<5;i++) image[160+i]="hello"[i];
-    CHECK(matches(image,123,256,&site,1));
-    CHECK(!matches(image,124,256,&site,1));
-    CHECK(!matches(image,123,255,&site,1));
+    CHECK(matches(image,200,&site,1));
+    image[72]=123;
+    image[145]=0; image[144]=220;
+    CHECK(matches(image,200,&site,1));
+    CHECK(!matches(image,221,&site,1));
     image[160]='H';
-    CHECK(!matches(image,123,256,&site,1));
+    CHECK(!matches(image,200,&site,1));
     image[160]='h';
-    site.rva=254;
-    CHECK(!matches(image,123,256,&site,1));
+    site.rva=218;
+    CHECK(!matches(image,200,&site,1));
 }
 // Use a controlled clock for expiry boundaries. A different user cannot
 // consume the gesture, and the intended user cannot consume it twice.

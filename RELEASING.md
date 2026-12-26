@@ -13,7 +13,7 @@ Wait for **Build and release focusVC** to finish before installing the new versi
 https://raw.githubusercontent.com/Aztilux/FocusVC/main/focusVC.js
 ```
 
-For automatic updates, add `Aztilux/SunbirdPlugins` in Sunbird. The shared catalog checks this project's latest release hourly. Keep publishing `external.json` with each release.
+After publishing, copy this plugin’s entry from the release manifest into [the shared catalog](https://github.com/Aztilux/SunbirdPlugins/blob/main/external.json). Preserve the other entries.
 
 ## Version numbers
 
@@ -51,7 +51,7 @@ Then verify the real release package and native tests (Windows x64, clang and ll
 
 The JS tests run the real plugin in a simulated Sunbird host and exercise loading, focus changes, restoring volume, errors and unload. Release tests verify version consistency, tamper detection and release notes. The native executable tests the actual C logic without a running client. An optional binary signature check runs when a local Phoenix build is available (or specify `node test.js <path-to-Discord.exe>`).
 
-Before publishing, smoke-test the supported Phoenix version in an actual call:
+Before publishing, smoke-test your current Phoenix build in an actual call:
 
 - Import only the JS, allow native code and enable focusVC. Confirm **Check audio** reports ready after joining.
 - Click a voice participant; ensure only other voices in that call are attenuated, the icon appears on that participant, and opening their DM/server profile does not activate focus.

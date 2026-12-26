@@ -1,5 +1,5 @@
 // @description Open a profile from the voice list to lower other voices. Close it to restore their volume.
-// @version 0.3.7
+// @version 0.3.8
 // @author Aztilux
 // @platform windows-x86_64
 // @permissions native
@@ -7,8 +7,8 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.3.7";
-  const sha256 = "7e973d6ce4b436d8ed52aa2c8ad925f66db391653b7f4267022dd8149ad7a2e2";
+  const version = "0.3.8";
+  const sha256 = "14824091a233dd22e7ca92b5f035f68000c4b3a39994c6b74d2e7179d0330477";
   let library, closed = false, active = "", problem = "Starting the audio engine.";
   let nativeDenied = false, dismissWarning;
   const options = p.settings.define({
@@ -103,7 +103,7 @@
       decoration?.update?.();
       const reason = String(e);
       if (/user hasn't allowed this library yet|waiting for the user to allow native code/i.test(reason)) return permissionProblem();
-      problem = /init returned [123]/.test(reason) ? "Unsupported Phoenix or audio engine version."
+      problem = /init returned [123]/.test(reason) ? "Unsupported Phoenix or audio engine layout."
         : /init returned 4/.test(reason) ? "Sunbird could not enable profile tracking and the voice indicator."
         : /init returned 5/.test(reason) ? "Sunbird could not enable volume control."
         : "Check the focusVC " + version + " DLL and native code permission.";

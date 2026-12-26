@@ -21,12 +21,12 @@ test("generated release matches the repository JS and pinned DLL byte for byte",
   assert(!/showFloatingPanel|addMenuAction|addAccountButton|phoenix\.fetch|https?:\/\/127\.|require\(|oauth2|discord-ipc|SET_USER_VOICE_SETTINGS/i.test(script));
 });
 
-function checkImage(file,kind,stamp,size) {
+function checkImage(file,kind) {
   const image=fs.readFileSync(file);
   const u32=n=>image.readUInt32LE(n);
   const pe=u32(60);
-  assert.equal(u32(pe+8),stamp);
-  assert.equal(u32(pe+80),size);
+  assert.equal(image.readUInt16LE(pe+4),0x8664);
+  assert.equal(image.readUInt16LE(pe+24),0x20b);
   function offset(rva) {
     const start=pe+24+image.readUInt16LE(pe+20);
     for(let i=0;i<image.readUInt16LE(pe+6);++i) {
@@ -88,6 +88,6 @@ function checkImage(file,kind,stamp,size) {
 const file = args[0] || path.join(process.env.USERPROFILE || ".", "AppData/Local/DiscordPhoenix/app/Discord.exe");
 test("optional Phoenix executable and media DLL signatures", {skip: !args[0] && !fs.existsSync(file) ? "No local Phoenix build" : false}, () => {
   assert(fs.existsSync(file), "Discord executable not found");
-  checkImage(file, "desktop", 1928212024, 535044096);
-  checkImage(path.join(path.dirname(file), "discord_media_core.dll"), "media", 3930042318, 87318528);
+  checkImage(file, "desktop");
+  checkImage(path.join(path.dirname(file), "discord_media_core.dll"), "media");
 });

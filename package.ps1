@@ -31,7 +31,7 @@ $entry = [ordered]@{
     version = $version
     description = $description
     platform = 'windows-x86_64'
-    warning = 'Requires native code and Discord Phoenix 2.0.101652.'
+    warning = 'Requires native code.'
     url = "https://github.com/Aztilux/FocusVC/releases/download/v$version/focusVC.js"
     sha256 = (Get-FileHash $js -Algorithm SHA256).Hash.ToLowerInvariant()
 }

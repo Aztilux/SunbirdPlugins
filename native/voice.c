@@ -1,4 +1,4 @@
-// Sunbird native ABI v1. Windows x64, Phoenix 2.0.101652.
+// Sunbird native ABI v1. Windows x64.
 // No CRT, network, external process or settings writes.
 typedef unsigned char u8;
 typedef unsigned int u32;
@@ -30,7 +30,7 @@ static usize context;
 static Hook install;
 static void (*redraw)(usize);
 
-// Check the exact build, entry points and caller before touching any code.
+// Check entry points and caller before touching any code.
 // Only validate the start of profile(), as Sunbird decorates its interior.
 typedef struct { u32 rva, bytes, fnv; } Site;
 static const Site desktop[] = {
@@ -72,10 +72,13 @@ static u32 word(const u8 *p) {
     return p[0] | (u32)p[1]<<8 | (u32)p[2]<<16 | (u32)p[3]<<24;
 }
 #define COUNT(xs) (sizeof(xs)/sizeof((xs)[0]))
-static int matches(const u8 *base,u32 stamp,u32 size,const Site *sites,usize count) {
+static int matches(const u8 *base,u32 requiredEnd,const Site *sites,usize count) {
     if (!base || base[0]!='M' || base[1]!='Z') return 0;
     const u8 *pe=base+word(base+60);
-    if (word(pe)!=0x4550 || word(pe+8)!=stamp || word(pe+80)!=size) return 0;
+    // Check the mapped ranges and code we use, independent of the build timestamp.
+    if (word(pe)!=0x4550 || (word(pe+4)&0xffff)!=0x8664 || (word(pe+24)&0xffff)!=0x20b) return 0;
+    u32 size=word(pe+80);
+    if (size<requiredEnd) return 0;
     for (usize i=0;i<count;i++) {
         const Site *s=sites+i;
         if (s->rva>=size || s->bytes>size-s->rva) return 0;
@@ -438,7 +441,7 @@ static int status;
 static int bindMedia(void) {
     u8 *base=GetModuleHandleW(L"discord_media_core.dll");
     if (!base) return 0; // May be loaded only once voice is initialized.
-    if (!matches(base,3930042318u,87318528u,media,COUNT(media))) return 3;
+    if (!matches(base,0x343d2f8+25*sizeof(usize),media,COUNT(media))) return 3;
     const usize *vt=(const usize *)(base+0x343d2f8);
     if (vt[1]!=0x288 || vt[2]!=8 || vt[0]!=(usize)(base+media[0].rva) ||
         vt[24]!=(usize)(base+media[1].rva) || vt[20]!=(usize)(base+media[2].rva) ||
@@ -452,8 +455,8 @@ static int bindMedia(void) {
 EXPORT int sunbird_native_init(const Sunbird *api) {
     if (!api || api->version!=1 || !api->hook) return 1;
     u8 *app=GetModuleHandleW(0);
-    if (!matches(app,1928212024u,535044096u,desktop,COUNT(desktop))) return 2;
-    if (!matches(app,1928212024u,535044096u,graphics,COUNT(graphics))) return 2;
+    if (!matches(app,0x131bbc78+3*sizeof(usize),desktop,COUNT(desktop))) return 2;
+    if (!matches(app,0x131bbc78+3*sizeof(usize),graphics,COUNT(graphics))) return 2;
     const usize *profileType=(const usize *)(app+0x131bbc78);
     if (profileType[0]!=(usize)(app+desktop[4].rva) ||
         profileType[1]!=0x2740 || profileType[2]!=8) return 2;
