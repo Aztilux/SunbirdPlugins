@@ -7,5 +7,14 @@
     "warning": "Requires native code.",
     "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/focus-vc-v0.4.0/focus-vc.js",
     "sha256": "f39c8a61f56743a67747f2afaf8d4b5bb0110718523c35f9365f95a10c7b16ce"
+  },
+  {
+    "name": "toggle-krisp",
+    "version": "0.3.0",
+    "description": "Toggle Krisp with a global key.",
+    "platform": "windows-x86_64",
+    "warning": "Requires native code.",
+    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/toggle-krisp-v0.3.0/toggle-krisp.js",
+    "sha256": "65656e407a3d3461a2ee384667f5fd411a33140df01616b2b2894ee753448507"
   }
 ]
