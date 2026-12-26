@@ -13,7 +13,7 @@ Wait for **Build and release ToggleKrisp** to finish before installing the new v
 https://raw.githubusercontent.com/Aztilux/ToggleKrisp/main/ToggleKrisp.js
 ```
 
-For automatic updates, use the Sunbird repository `Aztilux/ToggleKrisp`. Sunbird reads `external.json` from the latest published release.
+For automatic updates, add `Aztilux/SunbirdPlugins` in Sunbird. The shared catalog checks this project's latest release hourly. Keep publishing `external.json` with each release.
 
 ## Version numbers
 

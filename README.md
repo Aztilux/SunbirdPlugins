@@ -24,19 +24,17 @@ ToggleKrisp uses native hooks tied to this Phoenix build. A Discord update may m
 
 You need [Sunbird](https://sunbird.tools/) with global shortcut support.
 
-**Local build (before the first GitHub release).** Close Discord completely. Open the Windows x64 ZIP in `build/release/` and copy its `plugins` and `native` folders into `%LOCALAPPDATA%\DiscordPhoenix\sunbird\`. Merge the folders and keep the DLL's hash filename. Restart Discord, enable ToggleKrisp and review the native code and global shortcut permissions.
-
-**After publication**, pick one of these methods:
+Pick one of these methods:
 
 **A. Add as a plugin repository (recommended for updates).**
 
 In Discord, open **Settings → Sunbird**, add a plugin repository and enter:
 
 ```text
-Aztilux/ToggleKrisp
+Aztilux/SunbirdPlugins
 ```
 
-Sunbird reads the latest release's `external.json`, verifies the plugin download and offers updates as new versions are published.
+Select **ToggleKrisp** from the [shared catalog](https://github.com/Aztilux/SunbirdPlugins). It offers both plugins and checks for new releases hourly.
 
 **B. Install from a URL.**
 
