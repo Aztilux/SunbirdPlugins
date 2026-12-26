@@ -1,0 +1,26 @@
+name: Check catalog
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Daily, to notice a plugin release the catalog does not list yet.
+    - cron: '23 7 * * *'
+
+# Read-only: this check reports problems and never edits the catalog.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check external.json against the plugin releases
+        run: node scripts/check-catalog.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
