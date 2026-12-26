@@ -15,10 +15,10 @@ A [Sunbird](https://sunbird.tools/) plugin that lets you toggle Krisp noise supp
 
 | Platform | Supported |
 | --- | --- |
-| Windows x64 | Discord Phoenix, with Sunbird |
+| Windows x64 | Current Discord Phoenix (2.0.101989 or later), with Sunbird |
 | macOS, Linux, mobile | Not supported |
 
-ToggleKrisp checks native functions before enabling hooks. A Phoenix update can change those functions even when the version number is the only visible change.
+ToggleKrisp checks native functions before enabling hooks. Only current Discord builds are supported. On an older build, Sunbird does not load the plugin and asks you to update Discord first. A later Discord update can change those functions; the plugin then stays off until it is updated.
 
 ## Install
 
@@ -74,7 +74,7 @@ Sunbird records the key on the plugin page.
 
 - **No response** — Check native code and global shortcut permissions. Try the shortcut with Discord visible. Requests expire after 1.2 seconds if the UI does not process them. Once pressed, the plugin waits up to 3 seconds for the switch to change without pressing it again.
 - **Locked switch** — Check the input profile and system noise suppression in Discord's Voice & Video settings. The plugin respects Discord's disabled switch.
-- **Unsupported layout** — A required native function or data structure has changed. Check for a plugin update.
+- **Unsupported layout** — A required native function or data structure has changed. Update Discord and the plugin, then restart Discord.
 
 If the problem persists, [open an issue](https://github.com/Aztilux/ToggleKrisp/issues) with your Sunbird and Phoenix versions and the message shown. Do not include your token or other private information.
 

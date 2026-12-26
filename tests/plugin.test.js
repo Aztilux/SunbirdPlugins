@@ -84,7 +84,7 @@ test("expired and cancelled requests cannot report success",async () => {
 test("an unsupported client never invokes the native command",async () => {
   const {h}=await host({key:"f8"},"init returned 2");
   await h.settings.toggle.onPress();
-  assert.match(h.messages.pop(),/Unsupported/);
+  assert.match(h.messages.pop(),/This Discord build is not supported/);
   assert.equal(h.calls.length,0);
   assert.equal(h.keys.size,0);
 });

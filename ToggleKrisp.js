@@ -2,6 +2,7 @@
 // @version 0.2.3
 // @author Aztilux
 // @platform windows-x86_64
+// @min-discord 2026-12-18
 // @permissions native global-shortcuts
 "use strict";
 
@@ -94,7 +95,7 @@
       if (closed) return;
       library = id;
     } catch (e) {
-      problem = /init returned 2/.test(String(e)) ? "Unsupported Phoenix layout." : "Check the ToggleKrisp DLL and native code permission.";
+      problem = /init returned 2/.test(String(e)) ? "This Discord build is not supported. Update Discord and ToggleKrisp, then restart." : "Check the ToggleKrisp DLL and native code permission.";
       notify(problem);
       return;
     }
