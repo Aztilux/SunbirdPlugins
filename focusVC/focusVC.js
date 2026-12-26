@@ -1,5 +1,5 @@
 // @description Open a profile from the voice list to lower other voices. Close it to restore their volume.
-// @version 0.3.9
+// @version 0.3.10
 // @author Aztilux
 // @platform windows-x86_64
 // @min-discord 2026-12-17
@@ -8,7 +8,7 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.3.9";
+  const version = "0.3.10";
   const sha256 = "bc2976743a422b3de5be9d0a882de93ed790a980dad903d0dbdeb40fa7c5a5d9";
   let library, closed = false, active = "", problem = "Starting the audio engine.";
   let nativeDenied = false, dismissWarning;
@@ -86,7 +86,7 @@
     if (typeof p.native?.load !== "function" || typeof p.native?.call !== "function") return permissionProblem();
     try {
       // Sunbird checks the DLL against the pinned digest before loading it.
-      const id = await p.native.load("https://github.com/Aztilux/FocusVC/releases/download/v" + version + "/focusVC.dll", sha256);
+      const id = await p.native.load("https://github.com/Aztilux/SunbirdPlugins/releases/download/focusVC-v" + version + "/focusVC.dll", sha256);
       if (closed) return;
       library = id;
       sync(String(Math.round(options.percent)));

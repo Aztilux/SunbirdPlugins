@@ -1,4 +1,5 @@
 param(
+    [Parameter(Mandatory)][string]$Plugin,
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$Script,
     [Parameter(Mandatory)][string]$Dll,
@@ -8,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $hash = (Get-FileHash -LiteralPath $Dll -Algorithm SHA256).Hash.ToLowerInvariant()
 $expected = @{
-    'plugins/ToggleKrisp.js' = $Script
+    "plugins/$Plugin.js" = $Script
     "native/$hash.dll" = $Dll
     'README.md' = $Readme
 }

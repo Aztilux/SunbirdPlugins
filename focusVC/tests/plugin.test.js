@@ -77,7 +77,7 @@ function launch(t, {percent = 20, sound = true, native = true, loadError, load, 
 test("initialization loads the versioned DLL with its real digest and configures volume", async t => {
   const h = launch(t, {percent: 35});
   await h.ready();
-  assert.deepEqual(h.loads, [{url: "https://github.com/Aztilux/FocusVC/releases/download/v" + version + "/focusVC.dll", digest: hash}]);
+  assert.deepEqual(h.loads, [{url: "https://github.com/Aztilux/SunbirdPlugins/releases/download/focusVC-v" + version + "/focusVC.dll", digest: hash}]);
   assert.deepEqual(h.commands, [{handle: 0, symbol: "focus", command: "35"}, {handle: 0, symbol: "focus", command: "?"}]);
   assert.deepEqual(h.sleeps, [20]);
   assert.equal(h.settings.percent.min, 0);

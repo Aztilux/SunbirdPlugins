@@ -1,6 +1,16 @@
 # Azti's Sunbird Plugins
 
-Install Azti's plugins from one [Sunbird](https://sunbird.tools/) repository.
+[Sunbird](https://sunbird.tools/) plugins for Discord Phoenix, installed and updated from one repository.
+
+| Plugin | Description | Platform |
+| --- | --- | --- |
+| [focusVC](focusVC) | Open a profile from the voice list to lower other voices. Close it to restore their volume. | Windows x64 |
+| [ToggleKrisp](ToggleKrisp) | Toggle Krisp noise suppression with a global key. | Windows x64 |
+
+> [!WARNING]
+> These are vibe-coded, AI-assisted projects. They are experimental and require native code permission, which lets their DLL run inside Discord with the same privileges as the client. Review the source and only grant permission if you trust it.
+
+## Install
 
 1. Open **Discord → Settings → Sunbird** and add a plugin repository.
 2. Paste the catalog URL below.
@@ -10,6 +20,17 @@ Install Azti's plugins from one [Sunbird](https://sunbird.tools/) repository.
 https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/external.json
 ```
 
-## Maintaining the catalog
+Each plugin's README covers its settings, troubleshooting and other ways to install it. If something fails, [open an issue](https://github.com/Aztilux/SunbirdPlugins/issues) and name the plugin.
 
-Edit [external.json](external.json) to add or update a plugin. Copy its entry from the plugin's release, including the versioned download URL and SHA-256 hash.
+## Development
+
+Each plugin has its own folder with its JS, native source, compiled DLL and tests. They share the scripts in [tools](tools):
+
+```powershell
+node --test                                     # Fast tests, no build needed
+./tools/build.ps1 -Plugin focusVC -Verify       # Compile, test and package one plugin
+```
+
+See [RELEASING.md](RELEASING.md) to publish a version or add a plugin. Do not edit `external.json` by hand; the release workflow updates it.
+
+These plugins are independent and are not affiliated with Discord or Sunbird.

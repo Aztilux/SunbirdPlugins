@@ -1,0 +1,11 @@
+{
+  "permissions": "native",
+  "warning": "Requires native code.",
+  "nativeDescription": "Native audio engine",
+  "libraries": ["kernel32", "winmm"],
+  "signatures": [
+    {"table": "desktop", "image": "Discord.exe", "count": 18},
+    {"table": "media", "image": "discord_media_core.dll", "count": 4}
+  ],
+  "forbidden": ["addAccountButton"]
+}

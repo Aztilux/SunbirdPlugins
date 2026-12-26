@@ -1,5 +1,5 @@
 // @description Toggle Krisp with a global key.
-// @version 0.2.3
+// @version 0.2.4
 // @author Aztilux
 // @platform windows-x86_64
 // @min-discord 2026-12-17
@@ -8,7 +8,7 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.2.3";
+  const version = "0.2.4";
   const sha256 = "3106414c43f8cdd8b36669e68621b7c8d66ee1a0aa23e2e93c33b329bce144ee";
   let library, remove, closed = false, busy = false, recording = false, generation = 0;
   let problem = "Starting Krisp control.";
@@ -91,7 +91,7 @@
   });
   async function init() {
     try {
-      const id = await p.native.load("https://github.com/Aztilux/ToggleKrisp/releases/download/v" + version + "/ToggleKrisp.dll", sha256);
+      const id = await p.native.load("https://github.com/Aztilux/SunbirdPlugins/releases/download/ToggleKrisp-v" + version + "/ToggleKrisp.dll", sha256);
       if (closed) return;
       library = id;
     } catch (e) {

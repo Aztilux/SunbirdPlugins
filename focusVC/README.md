@@ -42,16 +42,16 @@ Select **focusVC** from the [shared catalog](https://github.com/Aztilux/SunbirdP
 In **Settings → Sunbird**, select **Install Plugin from URL** and paste:
 
 ```text
-https://raw.githubusercontent.com/Aztilux/FocusVC/main/focusVC.js
+https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/focusVC/focusVC.js
 ```
 
 **C. Install from a file.**
 
-Download `focusVC.js` from the [latest release](https://github.com/Aztilux/FocusVC/releases/latest). In **Settings → Sunbird**, install a plugin from a file and select the downloaded JS.
+Download `focusVC.js` from its newest version in the [releases](https://github.com/Aztilux/SunbirdPlugins/releases?q=focusVC&expanded=true). In **Settings → Sunbird**, install a plugin from a file and select the downloaded JS.
 
 After installing, enable **focusVC** and review the native code permission prompt. You only need to import the JS; Sunbird downloads the matching `focusVC.dll`, checks its SHA-256 and caches it automatically. If native permission is denied, focusVC stays inactive.
 
-If installing from the root URL immediately after a new version is pushed, wait for the release workflow to finish so its matching DLL is available.
+If installing from this URL immediately after a new version is pushed, wait for the release workflow to finish so its matching DLL is available.
 
 ## Usage
 
@@ -74,26 +74,26 @@ If installing from the root URL immediately after a new version is pushed, wait 
 - **No change in volume:** use **Check audio** while in a call. If the engine is waiting or existing participants were not detected, rejoin with focusVC enabled.
 - **Unsupported layout** — A required native function or data structure has changed. Update Discord and the plugin, then restart Discord.
 
-If the problem persists, [open an issue](https://github.com/Aztilux/FocusVC/issues) with your Sunbird and Phoenix versions, the circumstances of the bug and the **Check audio** output. Do not include your token or other private information.
+If the problem persists, [open an issue](https://github.com/Aztilux/SunbirdPlugins/issues) with your Sunbird and Phoenix versions, the circumstances of the bug and the **Check audio** output. Do not include your token or other private information.
 
 ## Building from source
 
-The root `focusVC.js` is the plugin's source and installation script. The matching compiled DLL is checked into `native/focusVC.dll`.
+`focusVC.js` is the plugin's source and installation script. The matching compiled DLL is checked into `native/focusVC.dll`.
 
-To package the plugin, install Node.js and run the following from PowerShell:
+To package the plugin, install Node.js and run the following from PowerShell, in the root of the repository:
 
 ```powershell
-./package.ps1
+./tools/package.ps1 -Plugin focusVC
 ```
 
 To compile and test the native engine, you'll also need Windows x64 and LLVM (clang and lld):
 
 ```powershell
-./build.ps1
+./tools/build.ps1 -Plugin focusVC
 ```
 
-The build compiles and tests the native engine, then packages the committed DLL and root JS in `build/release/`. To replace the committed DLL after making native changes, bump the version in `focusVC.js` and run `./build.ps1 -UpdateNative`.
+The build compiles and tests the native engine, then packages the committed DLL and JS in `build/focusVC/release/`. To replace the committed DLL after making native changes, bump the version in `focusVC.js` and run `./tools/build.ps1 -Plugin focusVC -UpdateNative`.
 
-See [RELEASING.md](RELEASING.md) for versioning and the release workflow.
+See [RELEASING.md](../RELEASING.md) for versioning and the release workflow.
 
 focusVC is an independent plugin and is not affiliated with Discord or Sunbird.

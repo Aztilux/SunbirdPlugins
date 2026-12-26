@@ -1,0 +1,10 @@
+{
+  "permissions": "native global-shortcuts",
+  "warning": "Requires native code.",
+  "nativeDescription": "Native Krisp control",
+  "libraries": ["kernel32", "winmm"],
+  "signatures": [
+    {"table": "desktop", "image": "Discord.exe", "count": 4}
+  ],
+  "forbidden": []
+}

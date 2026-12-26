@@ -1,0 +1,61 @@
+name: Build and release plugins
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.list.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "plugins=$(node tools/plugin.js --list)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: list
+    strategy:
+      matrix:
+        plugin: ${{ fromJSON(needs.list.outputs.plugins) }}
+    name: build (${{ matrix.plugin }})
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile, test and package
+        run: ./tools/build.ps1 -Plugin ${{ matrix.plugin }} -LLVM 'C:\Program Files\LLVM\bin' -Verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plugin }}
+          path: build/${{ matrix.plugin }}/release/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # One folder per plugin: dist/<plugin>/
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish new versions and update the catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/publish.sh

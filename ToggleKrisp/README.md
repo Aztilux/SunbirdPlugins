@@ -41,16 +41,16 @@ Select **ToggleKrisp** from the [shared catalog](https://github.com/Aztilux/Sunb
 In **Settings → Sunbird**, select **Install Plugin from URL** and paste:
 
 ```text
-https://raw.githubusercontent.com/Aztilux/ToggleKrisp/main/ToggleKrisp.js
+https://raw.githubusercontent.com/Aztilux/SunbirdPlugins/main/ToggleKrisp/ToggleKrisp.js
 ```
 
 **C. Install from a file.**
 
-Download `ToggleKrisp.js` from the [latest release](https://github.com/Aztilux/ToggleKrisp/releases/latest). In **Settings → Sunbird**, install a plugin from a file and select the downloaded JS.
+Download `ToggleKrisp.js` from its newest version in the [releases](https://github.com/Aztilux/SunbirdPlugins/releases?q=ToggleKrisp&expanded=true). In **Settings → Sunbird**, install a plugin from a file and select the downloaded JS.
 
 After installing, enable **ToggleKrisp** and review the native code permission prompt. You only need to import the JS; Sunbird downloads the matching `ToggleKrisp.dll`, checks its SHA-256 and caches it automatically. If native permission is denied, ToggleKrisp stays inactive.
 
-If installing from the root URL immediately after a new version is pushed, wait for the release workflow to finish so its matching DLL is available.
+If installing from this URL immediately after a new version is pushed, wait for the release workflow to finish so its matching DLL is available.
 
 ## Usage
 
@@ -76,26 +76,26 @@ Sunbird records the key on the plugin page.
 - **Locked switch** — Check the input profile and system noise suppression in Discord's Voice & Video settings. The plugin respects Discord's disabled switch.
 - **Unsupported layout** — A required native function or data structure has changed. Update Discord and the plugin, then restart Discord.
 
-If the problem persists, [open an issue](https://github.com/Aztilux/ToggleKrisp/issues) with your Sunbird and Phoenix versions and the message shown. Do not include your token or other private information.
+If the problem persists, [open an issue](https://github.com/Aztilux/SunbirdPlugins/issues) with your Sunbird and Phoenix versions and the message shown. Do not include your token or other private information.
 
 ## Building from source
 
-The root `ToggleKrisp.js` is the plugin's source and installation script. The matching compiled DLL is checked into `native/ToggleKrisp.dll`.
+`ToggleKrisp.js` is the plugin's source and installation script. The matching compiled DLL is checked into `native/ToggleKrisp.dll`.
 
-To package the plugin, install Node.js and run the following from PowerShell:
+To package the plugin, install Node.js and run the following from PowerShell, in the root of the repository:
 
 ```powershell
-./package.ps1
+./tools/package.ps1 -Plugin ToggleKrisp
 ```
 
 To compile and test the native control, you'll also need Windows x64 and LLVM (clang and lld):
 
 ```powershell
-./build.ps1
+./tools/build.ps1 -Plugin ToggleKrisp
 ```
 
-The build compiles and tests the native control, then packages the committed DLL and root JS in `build/release/`. To replace the committed DLL after making native changes, bump the version in `ToggleKrisp.js` and run `./build.ps1 -UpdateNative`.
+The build compiles and tests the native control, then packages the committed DLL and JS in `build/ToggleKrisp/release/`. To replace the committed DLL after making native changes, bump the version in `ToggleKrisp.js` and run `./tools/build.ps1 -Plugin ToggleKrisp -UpdateNative`.
 
-See [RELEASING.md](RELEASING.md) for versioning and the release workflow.
+See [RELEASING.md](../RELEASING.md) for versioning and the release workflow.
 
 ToggleKrisp is an independent plugin and is not affiliated with Discord or Sunbird.
