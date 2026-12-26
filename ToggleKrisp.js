@@ -1,5 +1,5 @@
 // @description Toggle Krisp with a global key.
-// @version 0.2.2
+// @version 0.2.3
 // @author Aztilux
 // @platform windows-x86_64
 // @permissions native global-shortcuts
@@ -7,8 +7,8 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.2.2";
-  const sha256 = "54f94bb2a610734c3535898585ed1a5163dc0ba60d9b430a4b45ae5993e3ea44";
+  const version = "0.2.3";
+  const sha256 = "3106414c43f8cdd8b36669e68621b7c8d66ee1a0aa23e2e93c33b329bce144ee";
   let library, remove, closed = false, busy = false, recording = false, generation = 0;
   let problem = "Starting Krisp control.";
   const options = p.settings.define({
