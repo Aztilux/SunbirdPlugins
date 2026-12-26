@@ -1,11 +1,11 @@
 [
   {
-    "name": "focusVC",
-    "version": "0.3.10",
+    "name": "focus-vc",
+    "version": "0.4.0",
     "description": "Open a profile from the voice list to lower other voices. Close it to restore their volume.",
     "platform": "windows-x86_64",
     "warning": "Requires native code.",
-    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/focusVC-v0.3.10/focusVC.js",
-    "sha256": "53afab13cb7363b97c7fa8762f73f611f31e3e19dd75b6d594058f3e285fb143"
+    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/focus-vc-v0.4.0/focus-vc.js",
+    "sha256": "f39c8a61f56743a67747f2afaf8d4b5bb0110718523c35f9365f95a10c7b16ce"
   }
 ]

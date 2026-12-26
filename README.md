@@ -4,7 +4,7 @@
 
 | Plugin | Description | Platform |
 | --- | --- | --- |
-| [focusVC](focusVC) | Open a profile from the voice list to lower other voices. Close it to restore their volume. | Windows x64 |
+| [focus-vc](focus-vc) | Open a profile from the voice list to lower other voices. Close it to restore their volume. | Windows x64 |
 | [toggle-krisp](toggle-krisp) | Toggle Krisp noise suppression with a global key. | Windows x64 |
 
 > [!WARNING]
@@ -28,7 +28,7 @@ Each plugin has its own folder with its JS, native source, compiled DLL and test
 
 ```powershell
 node --test                                     # Fast tests, no build needed
-./tools/build.ps1 -Plugin focusVC -Verify       # Compile, test and package one plugin
+./tools/build.ps1 -Plugin focus-vc -Verify      # Compile, test and package one plugin
 ```
 
 See [RELEASING.md](RELEASING.md) to publish a version or add a plugin. Do not edit `external.json` by hand; the release workflow updates it.
