@@ -10,6 +10,7 @@ A [Sunbird](https://sunbird.tools/) plugin that lets you toggle Krisp noise supp
 - Record a global shortcut from the plugin settings. A single key such as F8 works.
 - Hear a short rising chime when Krisp turns on and a falling one when it turns off.
 - Use the current setting from Discord each time. Changes made in the voice panel are respected.
+- Toggle without interruptions. The shortcut only shows a notification if something goes wrong.
 
 ## Compatibility
 
@@ -70,7 +71,7 @@ This plugin was called ToggleKrisp up to 0.2.4. Sunbird treats the new name as a
 | Show shortcut | Display the saved key. |
 | Remove shortcut | Unregister the shortcut and clear the saved key. |
 | Play a sound when Krisp changes | Play a local chime after a confirmed change through the plugin. Enabled by default. |
-| Toggle Krisp | Send the same request as the shortcut. |
+| Toggle Krisp | Send the same request as the shortcut and show a notification with the new state. |
 
 ## Troubleshooting
 

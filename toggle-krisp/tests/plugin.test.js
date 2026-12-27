@@ -56,7 +56,7 @@ test("saved key plays the falling cue and is released on unload",async () => {
   const {h}=await host({key:"f8"});
   h.result="0";
   await [...h.keys][0].run();
-  assert.match(h.messages.pop(),/off/);
+  assert.equal(h.messages.length,0);
   assert.deepEqual(h.calls,["t","?","e"]);
   h.unload();
   assert.equal(h.keys.size,0);
@@ -104,5 +104,20 @@ test("delayed activation presses once and plays the rising cue only after confir
   h.sequence=["+","+","1"];
   await [...h.keys][0].run();
   assert.deepEqual(h.calls,["t","?","r","?","r","?","s"]);
+  assert.equal(h.messages.length,0);
+});
+
+test("the settings button confirms the change and the shortcut only reports problems",async () => {
+  const {h}=await host({key:"f8"});
+  await h.settings.toggle.onPress();
   assert.match(h.messages.pop(),/Krisp on/);
+  h.result="0";
+  await h.settings.toggle.onPress();
+  assert.match(h.messages.pop(),/Krisp off/);
+  const [key]=h.keys;
+  await key.run();
+  assert.equal(h.messages.length,0);
+  h.result="d";
+  await key.run();
+  assert.match(h.messages.pop(),/locked/);
 });
