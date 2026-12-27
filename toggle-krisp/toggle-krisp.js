@@ -1,5 +1,5 @@
 // @description Toggle Krisp with a global key.
-// @version 0.3.0
+// @version 0.3.1
 // @author Aztilux
 // @platform windows-x86_64
 // @min-discord 2026-12-17
@@ -8,7 +8,7 @@
 
 (() => {
   const p = phoenix, ui = p.ui;
-  const version = "0.3.0";
+  const version = "0.3.1";
   const sha256 = "3106414c43f8cdd8b36669e68621b7c8d66ee1a0aa23e2e93c33b329bce144ee";
   let library, remove, closed = false, busy = false, recording = false, generation = 0;
   let problem = "Starting Krisp control.";
@@ -17,7 +17,7 @@
     show: {type: "button", title: "Show shortcut", onPress() { notify(label()); }},
     clear: {type: "button", title: "Remove shortcut", onPress() { bind(null); }},
     sound: {type: "switch", title: "Play a sound when Krisp changes", default: true},
-    toggle: {type: "button", title: "Toggle Krisp", onPress: toggle}
+    toggle: {type: "button", title: "Toggle Krisp", onPress: () => toggle(true)}
   });
   function notify(message) { if (!closed) ui.toast("toggle-krisp | " + message); }
   function label() {
@@ -26,7 +26,7 @@
   }
   function bind(shortcut, save = true) {
     try {
-      const next = shortcut ? ui.addGlobalShortcut({...shortcut, run: toggle}) : undefined;
+      const next = shortcut ? ui.addGlobalShortcut({...shortcut, run: () => toggle(false)}) : undefined;
       remove?.();
       remove = next;
       if (!save) return;
@@ -45,7 +45,8 @@
     finally { recording = false; }
   }
   function call(command) { return p.native.call(library, "krisp", command); }
-  async function toggle() {
+  // The shortcut only reports problems; the settings button also confirms changes.
+  async function toggle(announce) {
     if (closed || busy || recording) return;
     if (library === undefined) return notify(problem);
     const current = generation;
@@ -68,7 +69,7 @@
       const unconfirmed = state === "+" || state === "-";
       if (unconfirmed || state === "?") call("-");
       if (state === "1" || state === "0") {
-        notify(state === "1" ? "Krisp on." : "Krisp off.");
+        if (announce) notify(state === "1" ? "Krisp on." : "Krisp off.");
         if (options.sound) call(state === "1" ? "s" : "e");
       } else if (unconfirmed) notify("Could not confirm the change. Check Krisp in Discord.");
       else if (state === "d") notify("Krisp is locked. Check your input profile and system noise suppression.");
