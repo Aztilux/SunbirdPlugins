@@ -10,11 +10,11 @@
   },
   {
     "name": "toggle-krisp",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Toggle Krisp with a global key.",
     "platform": "windows-x86_64",
     "warning": "Requires native code.",
-    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/toggle-krisp-v0.3.0/toggle-krisp.js",
-    "sha256": "65656e407a3d3461a2ee384667f5fd411a33140df01616b2b2894ee753448507"
+    "url": "https://github.com/Aztilux/SunbirdPlugins/releases/download/toggle-krisp-v0.3.1/toggle-krisp.js",
+    "sha256": "8916dce0367402c5a2be472700d6b510be76e932106e4efcfc65dabb87390b07"
   }
 ]
